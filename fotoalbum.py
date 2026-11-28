@@ -368,16 +368,19 @@ def bild_verarbeiten(pfad: Path, cfg: dict, pano: bool = False) -> dict:
     return {"w": w, "h": h, "kw": kw, "gw": gw, "klein": b64(klein), "gross": b64(gross), "voll": b64(voll)}
 
 
-def kachel_laden(url: str) -> bytes:
-    """Lädt eine Kartenkachel; einmal geladene Kacheln bleiben im Zwischenspeicher (~/.cache/fotoalbum)."""
+def kachel_laden(url: str, zwischenspeicher: bool = True) -> bytes:
+    """Lädt eine Kartenkachel; einmal geladene Kacheln bleiben im Zwischenspeicher (~/.cache/fotoalbum).
+    zwischenspeicher=False lädt immer neu und speichert nichts (Testseiten mit lokalem Kachelserver)."""
     import hashlib
     cache = Path.home() / ".cache" / "fotoalbum" / "kacheln"
     datei = cache / (hashlib.sha1(url.encode()).hexdigest() + ".png")
-    if datei.is_file():
+    if zwischenspeicher and datei.is_file():
         return datei.read_bytes()
     anfrage = urllib.request.Request(url, headers={"User-Agent": f"fotoalbum.py/{VERSION} (privates Fotoalbum-Werkzeug)"})
     with urllib.request.urlopen(anfrage, timeout=20) as antwort:
         daten = antwort.read()
+    if not zwischenspeicher:
+        return daten
     try:
         cache.mkdir(parents=True, exist_ok=True)
         datei.write_bytes(daten)
@@ -538,6 +541,536 @@ def stationen_html(cfg: dict) -> str:
     if not zeilen:
         return ""
     return klappbar("stationen", "Stationen", f'<ol class="zeitleiste">{"".join(zeilen)}</ol>')
+
+
+# ───────────────────────────── Wanderung (Aufbereitung, WANDERUNG.md 4) ─────────────────────────────
+# Noch nicht an die album.toml angeschlossen: cmd_build und cmd_init rufen das nicht auf. Benutzt wird es bisher
+# nur von der Testseite (widgets/wanderung/testseite.py). wanderung_daten() erwartet einen [[wanderung]]-Block
+# so, wie tomllib ihn liefert, und erzeugt den Ausschnitt für den JSON-Block (Datenformat: WANDERUNG.md 15).
+
+WANDERUNG_DEFAULTS = {
+    "titel": "",
+    "zoom_stufen": [0, 2, 3],    # relativ zur Stufe, bei der die Route der Ansicht ganz ins Bild passt
+    "grundkarte": True,          # False = nur die Route, ohne Kartenkacheln
+    "kachel_qualitaet": 70,      # JPEG-Qualität der eingebetteten Kacheln, 30–95
+    "eigene_kennzahlen": False,  # True = Kennzahlen selbst berechnen statt aus den Bergfex-Angaben
+    "kacheln": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    "quelle": "© OpenStreetMap-Mitwirkende",
+}
+WANDERUNG_ETAPPE_SCHLUESSEL = {"gpx", "titel", "datum", "von", "bis"}
+WANDERUNG_HALT_SCHLUESSEL = {"etappe", "km", "lat", "lon", "titel", "text", "symbol"}
+WANDERUNG_FOTO_SCHLUESSEL = {"bild", "etappe", "km", "unterschrift"}
+HALT_ABSTAND_M = 200            # Halt mit lat/lon: höchstens so weit von der Route entfernt
+FOTO_ABSTAND_M = 200            # init (später): Fotos höchstens so weit von der Route bekommen einen Block
+ROUTE_PUNKTE = 1500             # höchstens etwa so viele Punkte je Etappe nach dem Vereinfachen
+ROUTE_MIN_ABSTAND_M = 10        # ... mit mindestens diesem Abstand
+STEIGUNG_FENSTER_M = 50         # Höhe zum Berechnen der Steigung: gleitendes Mittel über ± so viele Meter
+KM_TOLERANZ_M = 50              # km eines Fotos oder Halts darf so weit über das Ende der Etappe hinausgehen
+WANDERUNG_MAX_ZOOM = 18         # größte Stufe der Kachelquelle (OpenStreetMap)
+WANDERUNG_WELT_Z = 18           # Koordinaten im JSON: Web-Mercator-Pixel bei dieser Zoomstufe
+# Größe der Karte im Widget, aus der die Stufe 0 je Gerät berechnet wird (DESIGN.md 4, WANDERUNG.md 6):
+# Desktop 1120 px Inhalt − 2 × 28 px Rand − 300 px Detailspalte − 24 px Abstand; Handy 390 px − 2 × 16 − 2 × 12, 5:4.
+WANDERUNG_KARTE = {"desktop": (740, 555), "handy": (334, 267)}
+WANDERUNG_KARTE_RAND = 36       # so viel Platz bleibt bei Stufe 0 zwischen Route und Kartenrand (Marken)
+BERGFEX_FELDER = {"strecke": "Distance", "aufstieg": "Ascent", "abstieg": "Descent",
+                  "hoechster": "MaxElevation", "dauer": "TotalElapsedTime"}
+
+
+def _lokal(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1]
+
+
+def _kinder(el, name: str) -> list:
+    return [c for c in el if _lokal(c.tag) == name]
+
+
+def gpx_lesen(pfad: Path) -> dict:
+    """Liest eine GPX-Datei (WANDERUNG.md 4.1).
+
+    Rückgabe: name (oder ""), stuecke = Liste von Punktlisten [(lat, lon, höhe|None, zeit|None)], zeit als
+    Sekunden seit 1970, bergfex = Werte der TrackStatsExtension (nur vorhandene), anzahl_spuren.
+    Nur die erste Spur wird verwendet; bei mehreren gibt es einen Hinweis. Ohne Spur werden Routen gelesen.
+    """
+    import xml.etree.ElementTree as ET
+    try:
+        wurzel = ET.parse(pfad).getroot()
+    except (ET.ParseError, OSError) as e:
+        fehler(f"GPX-Datei {pfad.name} lässt sich nicht lesen: {e}")
+
+    def punkt(el):
+        try:
+            lat, lon = float(el.get("lat")), float(el.get("lon"))
+        except (TypeError, ValueError):
+            return None
+        hoehe = zeit = None
+        for c in el:
+            t = _lokal(c.tag)
+            if t == "ele" and c.text:
+                try:
+                    hoehe = float(c.text)
+                except ValueError:
+                    pass
+            elif t == "time" and c.text:
+                try:
+                    z = dt.datetime.fromisoformat(c.text.strip().replace("Z", "+00:00"))
+                    zeit = (z if z.tzinfo else z.replace(tzinfo=dt.timezone.utc)).timestamp()
+                except ValueError:
+                    pass
+        return lat, lon, hoehe, zeit
+
+    name, stuecke, bergfex = "", [], {}
+    spuren = _kinder(wurzel, "trk")
+    if spuren:
+        if len(spuren) > 1:
+            print(f"Hinweis: {pfad.name} enthält {len(spuren)} Spuren; verwendet wird nur die erste.")
+        spur = spuren[0]
+        name = "".join(n.text or "" for n in _kinder(spur, "name")).strip()
+        for stueck in _kinder(spur, "trkseg"):
+            stuecke.append([p for p in map(punkt, _kinder(stueck, "trkpt")) if p])
+        for ext in _kinder(spur, "extensions"):
+            for el in ext.iter():
+                if _lokal(el.tag) == "TrackStatsExtension":
+                    for c in el:
+                        try:
+                            bergfex[_lokal(c.tag)] = float(c.text)
+                        except (TypeError, ValueError):
+                            pass
+    else:
+        routen = _kinder(wurzel, "rte")
+        if len(routen) > 1:
+            print(f"Hinweis: {pfad.name} enthält {len(routen)} Routen; verwendet wird nur die erste.")
+        if routen:
+            name = "".join(n.text or "" for n in _kinder(routen[0], "name")).strip()
+            stuecke.append([p for p in map(punkt, _kinder(routen[0], "rtept")) if p])
+    if not name:
+        for meta in _kinder(wurzel, "metadata"):
+            name = "".join(n.text or "" for n in _kinder(meta, "name")).strip()
+    stuecke = [s for s in stuecke if s]
+    if not stuecke:
+        fehler(f"GPX-Datei {pfad.name} enthält keine Punkte (weder Spur noch Route).")
+    return {"name": name, "stuecke": stuecke, "bergfex": bergfex, "anzahl_spuren": len(spuren)}
+
+
+def abstand_m(a: tuple[float, float], b: tuple[float, float]) -> float:
+    return entfernung_km(a, b) * 1000
+
+
+def welt_xy(lat: float, lon: float, z: int = WANDERUNG_WELT_Z) -> tuple[float, float]:
+    """Web-Mercator in Pixeln bei Zoomstufe z (Kacheln zu 256 px)."""
+    n = 256 * 2 ** z
+    lat = max(-85.0, min(85.0, lat))
+    return (lon + 180) / 360 * n, (1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n
+
+
+def _auffuellen(werte: list, pos: list[float]) -> list | None:
+    """Ergänzt fehlende Werte (None) entlang der Strecke aus den Nachbarn; None, wenn gar keiner da ist."""
+    da = [i for i, v in enumerate(werte) if v is not None]
+    if not da:
+        return None
+    aus = list(werte)
+    for i in range(len(aus)):
+        if aus[i] is not None:
+            continue
+        vor = max((j for j in da if j < i), default=None)
+        nach = min((j for j in da if j > i), default=None)
+        if vor is None or nach is None:
+            aus[i] = werte[nach if vor is None else vor]
+        else:
+            f = (pos[i] - pos[vor]) / (pos[nach] - pos[vor]) if pos[nach] > pos[vor] else 0.0
+            aus[i] = werte[vor] + f * (werte[nach] - werte[vor])
+    return aus
+
+
+def etappe_aufbereiten(gpx: dict, eigene_kennzahlen: bool) -> dict:
+    """Kennzahlen (4.3) und vereinfachte Route (4.2) einer Etappe.
+
+    Rückgabe: kennzahlen (Meter, Sekunden; fehlende Werte fehlen), selbst (Namen der selbst berechneten
+    Kennzahlen), laenge (Meter entlang der Route, ohne Lücken), punkte = Liste von (m, lat, lon, höhe|None),
+    luecken = Indizes in punkte, an denen ein neues Stück beginnt.
+    """
+    # Strecke, Auf- und Abstieg, höchster Punkt und Dauer aus den ursprünglichen Punkten
+    strecke = aufstieg = abstieg = 0.0
+    hoehen, zeiten = [], []
+    for stueck in gpx["stuecke"]:
+        for i, (lat, lon, h, t) in enumerate(stueck):
+            if h is not None:
+                hoehen.append(h)
+            if t is not None:
+                zeiten.append(t)
+            if i:
+                p = stueck[i - 1]
+                strecke += abstand_m((p[0], p[1]), (lat, lon))
+        hs = [p[2] for p in stueck if p[2] is not None]
+        for a, b in zip(hs, hs[1:]):
+            if b > a:
+                aufstieg += b - a
+            else:
+                abstieg += a - b
+    eigen = {"strecke": strecke}
+    if hoehen:
+        eigen.update(aufstieg=aufstieg, abstieg=abstieg, hoechster=max(hoehen))
+    if len(zeiten) >= 2:
+        eigen["dauer"] = zeiten[-1] - zeiten[0]
+    kennzahlen, selbst = {}, []
+    for k, feld in BERGFEX_FELDER.items():
+        if not eigene_kennzahlen and feld in gpx["bergfex"]:
+            kennzahlen[k] = gpx["bergfex"][feld]
+        elif k in eigen:
+            kennzahlen[k] = eigen[k]
+            selbst.append(k)
+    kennzahlen = {k: round(v) for k, v in kennzahlen.items()}
+
+    # Route gleichmäßig neu abtasten, Stück für Stück; die Lücke zwischen zwei Stücken hat die Länge 0
+    abst = max(ROUTE_MIN_ABSTAND_M, strecke / ROUTE_PUNKTE)
+    punkte, luecken, basis = [], [], 0.0
+    for stueck in gpx["stuecke"]:
+        pos = [0.0]
+        for p, q in zip(stueck, stueck[1:]):
+            pos.append(pos[-1] + abstand_m((p[0], p[1]), (q[0], q[1])))
+        hoehe = _auffuellen([p[2] for p in stueck], pos)
+        if punkte:
+            luecken.append(len(punkte))
+        ziele = [k * abst for k in range(int(pos[-1] // abst) + 1)]
+        if pos[-1] - ziele[-1] > abst * 0.3 or len(ziele) == 1:
+            ziele.append(pos[-1])
+        else:
+            ziele[-1] = pos[-1]
+        j = 0
+        for ziel in ziele:
+            while j < len(pos) - 2 and pos[j + 1] < ziel:
+                j += 1
+            f = 0.0 if len(pos) == 1 or pos[j + 1] == pos[j] else min(1.0, max(0.0, (ziel - pos[j]) / (pos[j + 1] - pos[j])))
+            k = min(j + 1, len(stueck) - 1)
+            lat = stueck[j][0] + f * (stueck[k][0] - stueck[j][0])
+            lon = stueck[j][1] + f * (stueck[k][1] - stueck[j][1])
+            h = None if hoehe is None else hoehe[j] + f * (hoehe[k] - hoehe[j])
+            punkte.append((basis + ziel, lat, lon, h))
+        basis += pos[-1]
+    if any(p[3] is None for p in punkte) and not all(p[3] is None for p in punkte):
+        # einzelne Stücke ohne Höhe: aus den anderen Stücken ergänzen
+        voll = _auffuellen([p[3] for p in punkte], [p[0] for p in punkte])
+        punkte = [(m, la, lo, h) for (m, la, lo, _), h in zip(punkte, voll)]
+    return {"kennzahlen": kennzahlen, "selbst": selbst, "laenge": basis, "punkte": punkte, "luecken": luecken}
+
+
+def steigungen(m: list[float], h: list[float]) -> list[float]:
+    """Steigung in Prozent je Punkt, aus der geglätteten Höhe (gleitendes Mittel über ± STEIGUNG_FENSTER_M)."""
+    n, glatt, a, b, summe = len(m), [], 0, 0, 0.0
+    for i in range(n):
+        while b < n and m[b] <= m[i] + STEIGUNG_FENSTER_M:
+            summe += h[b]
+            b += 1
+        while m[a] < m[i] - STEIGUNG_FENSTER_M:
+            summe -= h[a]
+            a += 1
+        glatt.append(summe / (b - a))
+    aus = []
+    for i in range(n):
+        lo, hi = max(0, i - 1), min(n - 1, i + 1)
+        while lo > 0 and m[i] - m[lo] < STEIGUNG_FENSTER_M / 2:
+            lo -= 1
+        while hi < n - 1 and m[hi] - m[i] < STEIGUNG_FENSTER_M / 2:
+            hi += 1
+        aus.append(0.0 if m[hi] == m[lo] else (glatt[hi] - glatt[lo]) / (m[hi] - m[lo]) * 100)
+    return aus
+
+
+def naechster_routenpunkt(etappen: list[dict], lat: float, lon: float, nur: int | None = None) -> tuple[int, float, float]:
+    """Nächster Punkt auf der Route, auch zwischen zwei Routenpunkten: (Etappe, Meter, Abstand in Metern).
+    Lücken zwischen zwei Stücken zählen nicht. Bei gleichem Abstand gilt der frühere."""
+    kos = math.cos(math.radians(lat))
+    beste = (0, 0.0, float("inf"))
+    for e, et in enumerate(etappen):
+        if nur is not None and e != nur:
+            continue
+        pkt, luecken = et["punkte"], set(et["luecken"])
+        xy = [((p[2] - lon) * kos * 111195.0, (p[1] - lat) * 111195.0) for p in pkt]  # Meter, Halt im Ursprung
+        for i in range(len(pkt)):
+            f = 0.0
+            if i + 1 < len(pkt) and i + 1 not in luecken:
+                dx, dy = xy[i + 1][0] - xy[i][0], xy[i + 1][1] - xy[i][1]
+                ll = dx * dx + dy * dy
+                if ll:
+                    f = max(0.0, min(1.0, -(xy[i][0] * dx + xy[i][1] * dy) / ll))
+            else:
+                dx = dy = 0.0
+            d = math.hypot(xy[i][0] + f * dx, xy[i][1] + f * dy)
+            if d < beste[2] - 1e-6:
+                m = pkt[i][0] + (f * (pkt[i + 1][0] - pkt[i][0]) if f else 0.0)
+                beste = (e, m, d)
+    return beste
+
+
+def wanderung_zoom(xy: list[tuple[float, float]], groesse: tuple[int, int]) -> int:
+    """Größte Zoomstufe, bei der alle Punkte (Weltpixel bei WANDERUNG_WELT_Z) mit Rand in die Karte passen."""
+    xs, ys = [p[0] for p in xy], [p[1] for p in xy]
+    bw, bh = max(xs) - min(xs), max(ys) - min(ys)
+    w, h = groesse[0] - 2 * WANDERUNG_KARTE_RAND, groesse[1] - 2 * WANDERUNG_KARTE_RAND
+    for z in range(WANDERUNG_MAX_ZOOM, 0, -1):
+        f = 2.0 ** (z - WANDERUNG_WELT_Z)
+        if bw * f <= w and bh * f <= h:
+            return z
+    return 1
+
+
+def route_kacheln(linien: list[list[tuple[float, float]]], z: int) -> set[tuple[int, int]]:
+    """Kacheln (x, y) bei Stufe z, die die Linien (Weltpixel bei WANDERUNG_WELT_Z) berühren, plus ein Ring."""
+    f = 2.0 ** (z - WANDERUNG_WELT_Z)
+    beruehrt = set()
+    for linie in linien:
+        for i, (x, y) in enumerate(linie):
+            x, y = x * f, y * f
+            beruehrt.add((int(x // 256), int(y // 256)))
+            if i:
+                px, py = linie[i - 1][0] * f, linie[i - 1][1] * f
+                schritte = int(math.hypot(x - px, y - py) // 64) + 1
+                for s in range(1, schritte):
+                    t = s / schritte
+                    beruehrt.add((int((px + t * (x - px)) // 256), int((py + t * (y - py)) // 256)))
+    return {(tx + dx, ty + dy) for tx, ty in beruehrt for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+
+
+def kacheln_jpeg(vorlage: str, kacheln: list[tuple[int, int, int]], qualitaet: int,
+                 zwischenspeicher: bool = True) -> list[str]:
+    """Lädt die Kacheln (z, x, y) und gibt sie als JPEG in Base64 zurück, in derselben Reihenfolge."""
+    def holen(k):
+        z, x, y = k
+        url = vorlage.replace("{z}", str(z)).replace("{x}", str(x % 2 ** z)).replace("{y}", str(y))
+        try:
+            roh = kachel_laden(url, zwischenspeicher)
+        except OSError as e:
+            fehler(f"Kachel {z}/{x}/{y} ließ sich nicht laden ({e}).\n"
+                   "       Netzverbindung und die Adresse in 'kacheln' prüfen.")
+        with Image.open(io.BytesIO(roh)) as im:
+            buf = io.BytesIO()
+            im.convert("RGB").save(buf, "JPEG", quality=qualitaet, optimize=True)
+        return base64.b64encode(buf.getvalue()).decode("ascii")
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        return list(pool.map(holen, kacheln))
+
+
+def wanderung_daten(w: dict, basis: Path, fotos: dict, kachel_nr: int = 1,
+                    zwischenspeicher: bool = True) -> tuple[dict, list[tuple[str, str]]]:
+    """Bereitet einen [[wanderung]]-Block für <album-wanderung> auf (WANDERUNG.md 3, 4, 15).
+
+    fotos: datei -> {"vorschau": id, "gross": id, "breite": px, "hoehe": px, "unterschrift": str, "panorama": bool}
+           für alle [[bild]]; die Bilder selbst bettet der Aufrufer ein.
+    kachel_nr: erste Nummer für die ids der Kacheln (kachel-N), damit sie im Album eindeutig bleiben.
+    Rückgabe: Daten für den JSON-Block und die Kacheln als Liste (id, Base64) für <script>-Blöcke.
+    """
+    titel = str(w.get("titel", "")).strip()
+    wo = f"Wanderung {titel!r}" if titel else "Wanderung"
+    unbekannt = set(w) - set(WANDERUNG_DEFAULTS) - {"etappe", "halt", "foto"}
+    if unbekannt:
+        fehler(f"{wo}: unbekannter Schlüssel {', '.join(sorted(unbekannt))}. "
+               f"Erlaubt sind: {', '.join(sorted(set(WANDERUNG_DEFAULTS) | {'etappe', 'halt', 'foto'}))}")
+    if not titel:
+        fehler("Wanderung: 'titel' fehlt oder ist leer.")
+    ein = {k: w.get(k, v) for k, v in WANDERUNG_DEFAULTS.items()}
+    stufen = ein["zoom_stufen"]
+    if (not isinstance(stufen, list) or len(stufen) != 3 or any(type(s) is not int or s < 0 for s in stufen)
+            or stufen != sorted(stufen)):
+        fehler(f"{wo}: 'zoom_stufen' braucht genau drei ganze Zahlen ab 0, aufsteigend, z. B. [0, 2, 3].")
+    for k in ("grundkarte", "eigene_kennzahlen"):
+        if type(ein[k]) is not bool:
+            fehler(f"{wo}: '{k}' muss true oder false sein.")
+    if type(ein["kachel_qualitaet"]) is not int or not 30 <= ein["kachel_qualitaet"] <= 95:
+        fehler(f"{wo}: 'kachel_qualitaet' muss eine ganze Zahl von 30 bis 95 sein.")
+    for k in ("kacheln", "quelle"):
+        if not isinstance(ein[k], str):
+            fehler(f"{wo}: '{k}' muss ein Text sein.")
+    if ein["grundkarte"] and not all(t in ein["kacheln"] for t in ("{z}", "{x}", "{y}")):
+        fehler(f"{wo}: 'kacheln' braucht die Platzhalter {{z}}, {{x}} und {{y}}.")
+
+    # Etappen
+    roh_etappen = w.get("etappe") or []
+    if not roh_etappen:
+        fehler(f"{wo}: Es braucht mindestens eine [[wanderung.etappe]] mit 'gpx'.")
+    etappen, aus_etappen, selbst_gesamt = [], [], []
+    for n, e in enumerate(roh_etappen, 1):
+        ewo = f"{wo}, Etappe {n}"
+        unbekannt = set(e) - WANDERUNG_ETAPPE_SCHLUESSEL
+        if unbekannt:
+            fehler(f"{ewo}: unbekannter Schlüssel {', '.join(sorted(unbekannt))}. "
+                   f"Erlaubt sind: {', '.join(sorted(WANDERUNG_ETAPPE_SCHLUESSEL))}")
+        gpx_name = str(e.get("gpx", "")).strip()
+        if not gpx_name:
+            fehler(f"{ewo}: 'gpx' fehlt.")
+        pfad = basis / gpx_name
+        if not pfad.is_file():
+            fehler(f"{ewo}: GPX-Datei nicht gefunden: {pfad}")
+        et = etappe_aufbereiten(gpx_lesen(pfad), ein["eigene_kennzahlen"])
+        if et["selbst"] and not ein["eigene_kennzahlen"]:
+            alle = len(et["selbst"]) == len(et["kennzahlen"])
+            selbst_gesamt.append(str(n) if alle else f"{n} ({', '.join(et['selbst'])})")
+        etappen.append(et)
+        datum = als_datum(e.get("datum"), f"'{ewo}: datum'")
+        ae = {"titel": str(e.get("titel", "")).strip() or f"Tag {n}", "laenge": round(et["laenge"]),
+              "kennzahlen": et["kennzahlen"]}
+        if datum:
+            ae["datum"] = datum.isoformat()
+        for k in ("von", "bis"):
+            if str(e.get(k, "")).strip():
+                ae[k] = str(e[k]).strip()
+        xy = [welt_xy(p[1], p[2]) for p in et["punkte"]]
+        ae["x"] = [round(p[0]) for p in xy]
+        ae["y"] = [round(p[1]) for p in xy]
+        ae["m"] = [round(p[0]) for p in et["punkte"]]
+        if et["punkte"][0][3] is not None:
+            ae["h"] = [round(p[3], 1) for p in et["punkte"]]
+            ae["s"] = [round(s, 1) for s in steigungen([p[0] for p in et["punkte"]], [p[3] for p in et["punkte"]])]
+        if et["luecken"]:
+            ae["luecken"] = et["luecken"]
+        et["xy"] = xy
+        aus_etappen.append(ae)
+    if selbst_gesamt:
+        print(f"Hinweis: {wo}: Bergfex-Angaben fehlen oder sind unvollständig; Kennzahlen selbst berechnet "
+              f"in Etappe {', '.join(selbst_gesamt)}.")
+    mehrtaegig = len(etappen) > 1
+
+    def position(eintrag: dict, ewo: str) -> tuple[int, float]:
+        """Etappe (ab 0) und Meter aus etappe/km."""
+        nr = eintrag.get("etappe", 1)
+        if type(nr) is not int or not 1 <= nr <= len(etappen):
+            fehler(f"{ewo}: 'etappe' muss eine Zahl von 1 bis {len(etappen)} sein.")
+        km = eintrag.get("km")
+        if type(km) not in (int, float):
+            fehler(f"{ewo}: 'km' muss eine Zahl sein.")
+        laenge = etappen[nr - 1]["laenge"]
+        if not 0 <= km * 1000 <= laenge + KM_TOLERANZ_M:
+            fehler(f"{ewo}: km {km:g} liegt nicht auf der Etappe {nr} (0 bis {laenge / 1000:.1f} km).")
+        return nr - 1, min(km * 1000, laenge)
+
+    eintraege = []
+    # Start, Übernachtungen und Ziel aus von/bis (11.4)
+    if aus_etappen[0].get("von"):
+        eintraege.append({"art": "halt", "etappe": 0, "m": 0, "titel": aus_etappen[0]["von"], "symbol": "start"})
+    for i, ae in enumerate(aus_etappen):
+        if ae.get("bis"):
+            eintraege.append({"art": "halt", "etappe": i, "m": ae["laenge"], "titel": ae["bis"],
+                              "symbol": "flagge" if i == len(aus_etappen) - 1 else "bett"})
+
+    for n, h in enumerate(w.get("halt") or [], 1):
+        ewo = f"{wo}, Halt {n}"
+        unbekannt = set(h) - WANDERUNG_HALT_SCHLUESSEL
+        if unbekannt:
+            fehler(f"{ewo}: unbekannter Schlüssel {', '.join(sorted(unbekannt))}. "
+                   f"Erlaubt sind: {', '.join(sorted(WANDERUNG_HALT_SCHLUESSEL))}")
+        titel_h, text_h = str(h.get("titel", "")).strip(), str(h.get("text", "")).strip()
+        if not titel_h and not text_h:
+            fehler(f"{ewo}: 'titel' oder 'text' muss gefüllt sein.")
+        symbol = str(h.get("symbol", "punkt")).strip().lower()
+        if symbol not in SYMBOLE:
+            fehler(f"{ewo}: unbekanntes Symbol {symbol!r}. Verfügbar: {', '.join(sorted(SYMBOLE))}")
+        hat_km, hat_lat, hat_lon = "km" in h, "lat" in h, "lon" in h
+        if hat_km and (hat_lat or hat_lon):
+            fehler(f"{ewo}: Bitte entweder 'km' ODER 'lat'/'lon' angeben, nicht beides.")
+        if hat_lat != hat_lon:
+            fehler(f"{ewo}: 'lat' und 'lon' gehören zusammen; eines von beiden fehlt.")
+        if hat_km:
+            e, m = position(h, ewo)
+        elif hat_lat:
+            lat, lon = h["lat"], h["lon"]
+            if type(lat) not in (int, float) or type(lon) not in (int, float):
+                fehler(f"{ewo}: 'lat' und 'lon' müssen Zahlen sein (Grad, z. B. 47.4123).")
+            nur = h.get("etappe")
+            if nur is not None and (type(nur) is not int or not 1 <= nur <= len(etappen)):
+                fehler(f"{ewo}: 'etappe' muss eine Zahl von 1 bis {len(etappen)} sein.")
+            e, m, d = naechster_routenpunkt(etappen, lat, lon, None if nur is None else nur - 1)
+            if d > HALT_ABSTAND_M:
+                fehler(f"{ewo}: Der Punkt liegt {d:.0f} m von der Route entfernt (höchstens {HALT_ABSTAND_M} m). "
+                       "Koordinate prüfen oder 'km' angeben.")
+        else:
+            fehler(f"{ewo}: Position fehlt; 'km' oder 'lat'/'lon' angeben.")
+        eh = {"art": "halt", "etappe": e, "m": round(m), "symbol": symbol}
+        if titel_h:
+            eh["titel"] = titel_h
+        if text_h:
+            eh["text"] = text_h
+        eintraege.append(eh)
+
+    gesehen = set()
+    for n, f in enumerate(w.get("foto") or [], 1):
+        ewo = f"{wo}, Foto {n}"
+        unbekannt = set(f) - WANDERUNG_FOTO_SCHLUESSEL
+        if unbekannt:
+            fehler(f"{ewo}: unbekannter Schlüssel {', '.join(sorted(unbekannt))}. "
+                   f"Erlaubt sind: {', '.join(sorted(WANDERUNG_FOTO_SCHLUESSEL))}")
+        datei = str(f.get("bild", "")).strip()
+        if not datei:
+            fehler(f"{ewo}: 'bild' fehlt (Dateiname wie in [[bild]]).")
+        if datei not in fotos:
+            fehler(f"{ewo}: Es gibt kein [[bild]] mit datei = {datei!r}.")
+        if fotos[datei].get("panorama"):
+            fehler(f"{ewo}: {datei} ist ein Panorama; Panoramen können nicht Teil einer Wanderung sein.")
+        if datei in gesehen:
+            fehler(f"{ewo}: {datei} steht zweimal in dieser Wanderung.")
+        gesehen.add(datei)
+        if mehrtaegig and "etappe" not in f:
+            fehler(f"{ewo}: Bei mehrtägigen Touren braucht jedes Foto 'etappe'.")
+        if "km" not in f:
+            fehler(f"{ewo}: 'km' fehlt (Position entlang der Etappe).")
+        e, m = position(f, ewo)
+        b = fotos[datei]
+        unterschrift = str(f.get("unterschrift", "")).strip() or b.get("unterschrift", "")
+        ef = {"art": "foto", "etappe": e, "m": round(m), "vorschau": b["vorschau"], "gross": b["gross"],
+              "breite": b["breite"], "hoehe": b["hoehe"]}
+        if unterschrift:
+            ef["unterschrift"] = unterschrift
+        eintraege.append(ef)
+    # nach Etappe und km; bei gleicher Stelle der Start zuerst, Übernachtung und Ziel zuletzt
+    rang = {"start": 0, "bett": 2, "flagge": 2}
+    eintraege.sort(key=lambda x: (x["etappe"], x["m"], rang.get(x.get("symbol"), 1)))
+
+    # Kennzahlen der ganzen Tour: Summen, höchster Punkt als Maximum; fehlt ein Wert in einer Etappe, entfällt er
+    gesamt = {}
+    for k in BERGFEX_FELDER:
+        werte = [ae["kennzahlen"].get(k) for ae in aus_etappen]
+        if all(v is not None for v in werte):
+            gesamt[k] = max(werte) if k == "hoechster" else sum(werte)
+
+    # Ansichten mit ihren Zoomstufen je Gerät; bei mehrtägigen Touren zuerst „Gesamt"
+    gruppen = ([list(range(len(etappen)))] if mehrtaegig else []) + [[i] for i in range(len(etappen))]
+    ansichten, benoetigt = [], set()
+    for gruppe in gruppen:
+        xy = [p for i in gruppe for p in etappen[i]["xy"]]
+        a = {"etappen": gruppe, "stufen": {}}
+        for geraet, groesse in WANDERUNG_KARTE.items():
+            z0 = wanderung_zoom(xy, groesse)
+            a["stufen"][geraet] = [min(z0 + s, WANDERUNG_MAX_ZOOM) for s in stufen]
+            if not ein["grundkarte"]:
+                continue
+            linien = []
+            for i in gruppe:
+                grenzen = [0] + etappen[i]["luecken"] + [len(etappen[i]["xy"])]
+                linien += [etappen[i]["xy"][a0:b0] for a0, b0 in zip(grenzen, grenzen[1:])]
+            for j, z in enumerate(a["stufen"][geraet]):
+                ks = route_kacheln(linien, z)
+                if j == 0:  # Stufe 0: alles, was bei „Alles zeigen" im Bild ist
+                    f = 2.0 ** (z - WANDERUNG_WELT_Z)
+                    xs, ys = [p[0] * f for p in xy], [p[1] * f for p in xy]
+                    mx, my = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+                    for tx in range(int((mx - groesse[0] / 2) // 256), int((mx + groesse[0] / 2) // 256) + 1):
+                        for ty in range(int((my - groesse[1] / 2) // 256), int((my + groesse[1] / 2) // 256) + 1):
+                            ks.add((tx, ty))
+                benoetigt |= {(z, tx, ty) for tx, ty in ks if 0 <= ty < 2 ** z}
+        ansichten.append(a)
+
+    liste = sorted(benoetigt)
+    bloecke = []
+    if liste:
+        bilder = kacheln_jpeg(ein["kacheln"], liste, ein["kachel_qualitaet"], zwischenspeicher)
+        bloecke = [(f"kachel-{kachel_nr + i}", b64) for i, b64 in enumerate(bilder)]
+        groesse = sum(len(b) for _, b in bloecke) * 3 // 4
+        print(f"{wo}: {len(bloecke)} Kacheln, {mb(groesse)}")
+    kacheln = [[z, x, y, kennung] for (z, x, y), (kennung, _) in zip(liste, bloecke)]
+
+    benutzte = {"kamera"} | {e["symbol"] for e in eintraege if e["art"] == "halt"}
+    daten = {"version": 1, "titel": titel, "grundkarte": ein["grundkarte"], "quelle": ein["quelle"] if liste else "",
+             "welt_z": WANDERUNG_WELT_Z, "kennzahlen": gesamt, "etappen": aus_etappen, "eintraege": eintraege,
+             "ansichten": ansichten, "kacheln": kacheln, "symbole": {s: SYMBOLE[s] for s in sorted(benutzte)}}
+    return daten, bloecke
 
 
 def cmd_build(args) -> None:
@@ -760,7 +1293,8 @@ try{d=JSON.parse(q.textContent)}catch(e){return}
 
 DARK_VARS = ("--bg:#161C18;--fg:#E6ECE7;--muted:#A9B5AC;--mat:#242C27;--mat-shadow:0 0 0 1px #36413A;"
              "--lb-bg:#0F1411;--lb-muted:#A9B5AC;--btn-bg:#E6ECE7;--btn-fg:#161C18;--nav-bg:#242C27;"
-             "--nav-shadow:0 0 0 1px #36413A;--linie:rgba(169,181,172,.45);color-scheme:dark")
+             "--nav-shadow:0 0 0 1px #36413A;--linie:rgba(169,181,172,.45);"
+             "--karte-filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.88);color-scheme:dark")
 
 
 def dark_css(sel: str) -> str:
@@ -772,7 +1306,7 @@ CSS = r"""
 @font-face{font-family:"Bricolage Grotesque";font-style:normal;font-weight:400;font-display:swap;src:url(data:font/woff2;base64,%%FONT400%%) format("woff2")}
 @font-face{font-family:"Bricolage Grotesque";font-style:normal;font-weight:600;font-display:swap;src:url(data:font/woff2;base64,%%FONT600%%) format("woff2")}
 :root{--bg:#DCE3DD;--fg:#1F2A24;--muted:#4A584F;--mat:#FFFFFF;--mat-shadow:0 1px 2px rgba(31,42,36,.12),0 8px 24px rgba(31,42,36,.08);
---lb-bg:#CFD8D1;--lb-muted:#3F4D44;--btn-bg:#1F2A24;--btn-fg:#FFFFFF;--nav-bg:#FFFFFF;--nav-shadow:0 1px 2px rgba(31,42,36,.16);--linie:rgba(74,88,79,.45);color-scheme:light}
+--lb-bg:#CFD8D1;--lb-muted:#3F4D44;--btn-bg:#1F2A24;--btn-fg:#FFFFFF;--nav-bg:#FFFFFF;--nav-shadow:0 1px 2px rgba(31,42,36,.16);--linie:rgba(74,88,79,.45);--karte-filter:none;color-scheme:light}
 .i-sun{display:none}
 @media (prefers-color-scheme:dark){%%DARK_AUTO%%}
 %%DARK_SET%%
