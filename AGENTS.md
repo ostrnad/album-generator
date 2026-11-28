@@ -18,7 +18,7 @@ etwas am Aussehen änderst.
   Für den Umbau auf Web Components gilt ARCHITEKTUR.md; Einzelheiten nach deren Abschnitt 8.10 mit dem
   Nutzer klären.
 - **Wanderungs-Widget erst umsetzen, wenn die Architektur steht.** Die Bergfex-Beispieldatei liegt in
-  `tests/widgets/wanderung/Natz_-_Schabs_Apfelweg.gpx` (WANDERUNG.md Entscheidung 15). Die Wanderung wird eine Web Component;
+  `widgets/wanderung/testdaten/Natz_-_Schabs_Apfelweg.gpx` (WANDERUNG.md Entscheidung 15). Die Wanderung wird eine Web Component;
   begonnen wird laut ARCHITEKTUR.md mit dem Panorama. An der Spec weiterarbeiten ist erlaubt.
 - **Die `album.toml` bleibt rückwärtskompatibel (SPEC G6).** Würde eine Änderung eine bisher gültige
   Konfiguration brechen oder anders auswerten: nicht umsetzen, sondern zuerst ausdrücklich darauf hinweisen

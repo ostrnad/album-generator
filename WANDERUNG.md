@@ -262,7 +262,7 @@ die Summe der Etappen (Nächte zählen nicht). Das gilt für beide Quellen.
 Höhenprofil, Höhe am Cursor und Steigung kommen immer aus den Punkten der GPX-Datei. Sie können daher leicht
 von den Bergfex-Kennzahlen abweichen, z. B. kann der höchste Punkt im Profil etwas anders sein.
 
-Beispieldatei: [`tests/widgets/wanderung/Natz_-_Schabs_Apfelweg.gpx`](tests/widgets/wanderung/Natz_-_Schabs_Apfelweg.gpx) (eine Spur, ein Stück, 1202 Punkte mit Höhe und Zeit). Vergleich dort:
+Beispieldatei: [`widgets/wanderung/testdaten/Natz_-_Schabs_Apfelweg.gpx`](widgets/wanderung/testdaten/Natz_-_Schabs_Apfelweg.gpx) (eine Spur, ein Stück, 1202 Punkte mit Höhe und Zeit). Vergleich dort:
 Strecke Bergfex 8051 m, eigene Berechnung 8042 m; höchster Punkt 901 m bzw. 901,3 m.
 
 ### 4.4 Fotos der Tour
@@ -505,7 +505,7 @@ dazugekommen.
     Der Bau liest ihn nicht aus der GPX-Datei, sondern nimmt `titel` aus der `album.toml`. Siehe 3.3.
 14. **GPX-Dateien zu Wanderungen zusammenfassen:** *Entschieden*, siehe Abschnitt 3.4.
 
-15. **Felder der Bergfex-Angaben:** *Entschieden* an der Beispieldatei `tests/widgets/wanderung/Natz_-_Schabs_Apfelweg.gpx`: Zuordnung
+15. **Felder der Bergfex-Angaben:** *Entschieden* an der Beispieldatei `widgets/wanderung/testdaten/Natz_-_Schabs_Apfelweg.gpx`: Zuordnung
     in 4.3, Dauer ist die Gesamtzeit mit Pausen (`TotalElapsedTime`). Die eigene Berechnung von Auf- und
     Abstieg folgt Bergfex (4.3).
 
@@ -520,7 +520,7 @@ SPEC 9.2 („Route aus GPX-Datei") ist mit der Umsetzung dieses Widgets erledigt
 
 Zusätzlich zu den Prüfungen in AGENTS.md:
 
-- Testdaten: die echte Bergfex-GPX-Datei `tests/widgets/wanderung/Natz_-_Schabs_Apfelweg.gpx`; künstliche GPX-Dateien mit und ohne Höhe und Zeit, eine mit zwei Spuren (Meldung, nur die erste wird verwendet), eine mit zwei Stücken, eine nur mit `rte`.
+- Testdaten: die echte Bergfex-GPX-Datei `widgets/wanderung/testdaten/Natz_-_Schabs_Apfelweg.gpx`; künstliche GPX-Dateien mit und ohne Höhe und Zeit, eine mit zwei Spuren (Meldung, nur die erste wird verwendet), eine mit zwei Stücken, eine nur mit `rte`.
   Fotos mit GPS nahe der Route und weit weg.
 - Kacheln von einem lokalen Testserver (per `kacheln` an der Wanderung), nicht von OpenStreetMap.
 - Eintägig und mehrtägig, jeweils Desktop und Handy, hell und dunkel, und ohne JavaScript.

@@ -252,7 +252,7 @@ Die Aufteilung in Widgets ist auch die Aufteilung der Tests:
 - Jedes Widget bekommt einen eigenen Satz Testdaten, die nur dieses Widget betreffen. Sie liegen im
   Repository im Verzeichnis der Component (5.1) und sind rein synthetisch: erzeugte Bilder, Kacheln,
   GPX-Dateien. Echte Fotos oder Touren gehören nicht dazu.
-- **Ausnahme Referenz:** Die echte Bergfex-Tour `tests/widgets/wanderung/Natz_-_Schabs_Apfelweg.gpx` bleibt
+- **Ausnahme Referenz:** Die echte Bergfex-Tour `widgets/wanderung/testdaten/Natz_-_Schabs_Apfelweg.gpx` bleibt
   im Repository. Sie dient als Referenz für den Aufbau einer Bergfex-Datei und die Kennzahlen (WANDERUNG
   4.3). Für weitere Fälle (mehrere Spuren, mehrere Stücke, ohne Höhe oder Zeit, nur `rte`, mehrtägig) kommen
   synthetische Tracks dazu. Bei der Umsetzung der Wanderung zieht die Datei in deren Verzeichnis um.
