@@ -78,7 +78,7 @@ Wie die Vorlage zusammengesetzt wird:
 
 ## Prüfen
 
-Es gibt noch keine automatisierten Tests. Bis dahin jede Änderung so prüfen:
+Automatisierte Tests gibt es bisher nur für die Wanderung (Prüfskript, siehe unten). Jede Änderung so prüfen:
 
 ```
 python -c "import ast; ast.parse(open('fotoalbum.py', encoding='utf-8').read())"
@@ -99,6 +99,10 @@ Testseiten der Web Components (ARCHITEKTUR.md 7): `python widgets/testseiten.py 
 Widget eine Testseite aus synthetischen Testdaten (`widgets/<name>/testseite.py`, `widgets/<name>/testdaten/`)
 und ein Beispielalbum. Ein Workflow veröffentlicht sie bei jedem Push auf GitHub Pages
 (`<branch>/<widget>/`). Bei Änderungen an einer Component ihre Testseite ansehen.
+
+Prüfskripte: `python widgets/wanderung/pruefen.py` prüft die Aufbereitung der Wanderung und, wenn Node mit
+Playwright da ist, das Widget im Browser (WANDERUNG.md 16). Nach Änderungen an der Wanderung laufen lassen;
+Exit-Code 1 heißt, eine Prüfung ist fehlgeschlagen.
 
 Weitere bewährte Testdaten (bisher von Hand erzeugt, noch nicht im Repository):
 
