@@ -182,7 +182,6 @@ function aufbauen(host,D){
   var root=host.shadowRoot,WZ=D.welt_z||18;
   var handyMQ=window.matchMedia("(max-width:700px)");
   var mehrtaegig=D.etappen.length>1;
-  var hatHoehe=D.etappen.every(function(e){return e.h&&e.h.length});
 
   /* Kacheln: "z/x/y" -> id, Grenzen je Zoomstufe */
   var kacheln={},grenzen={},zoomstufen=[];
@@ -225,7 +224,7 @@ function aufbauen(host,D){
 
   /* ── Zustand ── */
   var st={ansicht:0,auswahl:-1,zuletzt:-1,pos:0,fenster:false,stufe:0,cam:{x:0,y:0,z:0},
-          eintraege:[],etappen:[],off:[],laenge:0,G:[],marken:[],plaketten:[]};
+          eintraege:[],etappen:[],off:[],laenge:0,marken:[],plaketten:[],einpassen:false,hatHoehe:false};
 
   /* Symbol aus der gemeinsamen Tabelle (symbole.js); unbekannt oder ohne Tabelle: einfacher Punkt */
   function symbolHtml(name,gr){var s=window.AlbumSymbole&&AlbumSymbole[name];return s?svg(s,gr||17,2.2):'<span class="pkt"></span>'}
@@ -253,6 +252,8 @@ function aufbauen(host,D){
     st.eintraege=D.eintraege.filter(function(e){return A.etappen.indexOf(e.etappe)>=0}).map(function(e){
       var i=A.etappen.indexOf(e.etappe);return {e:e,pos:st.off[i]+e.m}});
     st.gesamt=mehrtaegig&&A.etappen.length>1;
+    /* Profil nur, wenn alle Etappen der Ansicht Höhen haben */
+    st.hatHoehe=A.etappen.every(function(e){return D.etappen[e].h&&D.etappen[e].h.length});
     st.fenster=false;
     if(mehrtaegig)[].forEach.call(root.querySelectorAll(".schalter button"),function(b,i){b.setAttribute("aria-pressed",i===n?"true":"false")});
     zeileZeigen();kennzahlenZeigen();markenBauen();routeBauen();listeBauen();
@@ -311,6 +312,9 @@ function aufbauen(host,D){
 
   /* ── Karte ── */
   function kartenGroesse(){return {w:elKarte.clientWidth,h:elKarte.clientHeight}}
+  /* Solange die Karte keine Größe hat (z. B. in einem zugeklappten Abschnitt), wird nichts berechnet;
+     „Alles zeigen" wird nachgeholt, sobald sie sichtbar ist (ResizeObserver). */
+  function karteHatGroesse(){return elKarte.clientWidth>0&&elKarte.clientHeight>0}
   function faktor(z){return Math.pow(2,z-WZ)}
   function ansichtsRahmen(){
     var x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
@@ -322,6 +326,7 @@ function aufbauen(host,D){
   function stufen(){
     var A=D.ansichten[st.ansicht],z=(handyMQ.matches?A.stufen.handy:A.stufen.desktop)||A.stufen.desktop,aus=[];
     z.forEach(function(s){if(aus.indexOf(s)<0)aus.push(s)});
+    if(!karteHatGroesse())return aus;
     var r=ansichtsRahmen(),g=kartenGroesse(),
         fit=Math.min((g.w-2*RAND)/Math.max(1,r.x1-r.x0),(g.h-2*RAND)/Math.max(1,r.y1-r.y0)),
         z0=Math.log2(Math.max(1e-9,fit))+WZ;
@@ -352,6 +357,8 @@ function aufbauen(host,D){
     var kz=kachelZ(st.cam.z);if(kz==null)return;
     var g=kartenGroesse(),s=256*Math.pow(2,WZ-kz),f=faktor(st.cam.z),gr=s*f,
         a=inWelt(0,0),b=inWelt(g.w,g.h),n=Math.pow(2,kz);
+    /* Schutz: mehr als 64 × 64 sichtbare Kacheln heißt, der Maßstab ist unsinnig */
+    if((Math.floor(b.x/s)-Math.floor(a.x/s))*(Math.floor(b.y/s)-Math.floor(a.y/s))>4096)return;
     for(var tx=Math.floor(a.x/s);tx<=Math.floor(b.x/s);tx++)for(var ty=Math.max(0,Math.floor(a.y/s));ty<=Math.min(n-1,Math.floor(b.y/s));ty++){
       var key=kz+"/"+tx+"/"+ty,id=kacheln[key];if(!id)continue;
       var im=bilder[key];
@@ -368,7 +375,6 @@ function aufbauen(host,D){
 
   /* Route als SVG; Weltkoordinaten relativ zum Ursprung, die Gruppe wird nur verschoben und skaliert */
   var routeUrsprung={x:0,y:0},routeGruppe=null,punktGruppe=null;
-  var SVGNS="http://www.w3.org/2000/svg";
   function routeBauen(){
     var r=ansichtsRahmen();routeUrsprung={x:r.x0,y:r.y0};
     var teile=[];
@@ -433,7 +439,11 @@ function aufbauen(host,D){
     elCursor.style.display=st.auswahl<0?"":"none";
     fensterZeichnen();
   }
-  function karteZeichnen(){begrenzen();kachelnZeichnen();routeZeichnen();markenZeichnen();knoepfeZeigen()}
+  function karteZeichnen(){
+    if(!karteHatGroesse())return;
+    if(st.einpassen){st.einpassen=false;allesZeigen(false);return}
+    begrenzen();kachelnZeichnen();routeZeichnen();markenZeichnen();knoepfeZeigen();
+  }
   var rafKarte=0;
   function karteBald(){if(!rafKarte)rafKarte=requestAnimationFrame(function(){rafKarte=0;karteZeichnen()})}
 
@@ -454,6 +464,7 @@ function aufbauen(host,D){
     })(t0);
   }
   function zuStufe(n,um,animiert){ /* um = Bildschirmpunkt, der beim Zoomen stehen bleibt */
+    if(!karteHatGroesse())return;
     var S=stufen();n=Math.max(0,Math.min(S.length-1,n));
     var z=S[n],g=kartenGroesse(),c={x:st.cam.x,y:st.cam.y};
     if(um){var w0=inWelt(um.x,um.y),f=faktor(z);c={x:w0.x-(um.x-g.w/2)/f,y:w0.y-(um.y-g.h/2)/f}}
@@ -462,6 +473,7 @@ function aufbauen(host,D){
     fliegen(ziel,animiert!==false);
   }
   function allesZeigen(animiert){
+    if(!karteHatGroesse()){st.stufe=0;st.einpassen=true;return}
     var r=ansichtsRahmen(),S=stufen();st.stufe=0;
     var alt=st.cam;st.cam={x:(r.x0+r.x1)/2,y:(r.y0+r.y1)/2,z:S[0]};begrenzen();var ziel=st.cam;st.cam=alt;
     fliegen(ziel,animiert);
@@ -472,6 +484,7 @@ function aufbauen(host,D){
   }
   /* Punkt auf der Karte ins Bild holen, falls er draußen liegt */
   function insBild(x,y,animiert){
+    if(!karteHatGroesse())return;
     var s=aufSchirm(x,y),g=kartenGroesse(),m=48;
     if(s.x>=m&&s.x<=g.w-m&&s.y>=m&&s.y<=g.h-m)return;
     var alt=st.cam;st.cam={x:x,y:y,z:st.cam.z};begrenzen();var ziel=st.cam;st.cam=alt;
@@ -501,19 +514,24 @@ function aufbauen(host,D){
     if(!zug.bewegt){zug.bewegt=true;elKarte.classList.add("zieht");try{elKarte.setPointerCapture(e.pointerId)}catch(x){}}
     var f=faktor(st.cam.z);st.cam.x=zug.cx-dx/f;st.cam.y=zug.cy-dy/f;karteBald();
   });
-  function zugEnde(e){if(zug&&e.pointerId===zug.id){zug=null;elKarte.classList.remove("zieht")}}
+  var gezogen=false;
+  function zugEnde(e){if(zug&&e.pointerId===zug.id){gezogen=zug.bewegt;zug=null;elKarte.classList.remove("zieht")}}
   elKarte.addEventListener("pointerup",zugEnde);elKarte.addEventListener("pointercancel",zugEnde);
   function ortIn(e){var r=elKarte.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}}
   elKarte.addEventListener("dblclick",function(e){e.preventDefault();zuStufe(st.stufe+1,ortIn(e))});
-  var radZeit=0,radSumme=0;
+  var radZeit=0,radSumme=0,radGesperrt=false;
   elKarte.addEventListener("wheel",function(e){
     if(!e.ctrlKey&&!e.metaKey)return;
     e.preventDefault();
-    var jetzt=performance.now();if(jetzt-radZeit>300)radSumme=0;radZeit=jetzt;
+    /* höchstens eine Stufe je Bewegung: nach einer Stufe gesperrt, bis das Rad 300 ms ruht */
+    var jetzt=performance.now();
+    if(jetzt-radZeit>300){radSumme=0;radGesperrt=false}
+    radZeit=jetzt;
+    if(radGesperrt)return;
     radSumme+=e.deltaY;
     if(Math.abs(radSumme)<30)return;
-    var r=radSumme;radSumme=-1e9; /* höchstens eine Stufe je Bewegung */
-    zuStufe(st.stufe+(r<0?1:-1),ortIn(e));
+    radGesperrt=true;
+    zuStufe(st.stufe+(radSumme<0?1:-1),ortIn(e));
   },{passive:false});
 
   /* Finger: einer scrollt die Seite (touch-action), zwei verschieben und zoomen */
@@ -542,7 +560,10 @@ function aufbauen(host,D){
     zuStufe(best,{x:g.w/2,y:g.h/2});
   }
   elKarte.addEventListener("touchend",zweiEnde);elKarte.addEventListener("touchcancel",zweiEnde);
-  elKarte.addEventListener("click",function(e){if(e.target===elKarte||e.target===elMarken)fensterZu()});
+  elKarte.addEventListener("click",function(e){
+    if(gezogen){gezogen=false;return}
+    if(!e.target.closest(".mk,.fenster,.knoepfe"))fensterZu();
+  });
 
   /* ── Foto-Fenster an der Marke (WANDERUNG.md 7.3) ── */
   function fensterZeichnen(){
@@ -601,10 +622,10 @@ function aufbauen(host,D){
       d.style.top=oben+"px";unten[i]=oben+(e.art==="foto"&&!gross?17:e.art==="foto"?50:24);
     });
     var L=Math.max(gross?60:30,4+reihen.length*reiheH)+(gross?6:2);
-    var ph=hatHoehe?(handy?96:132):24,y0=L+(hatHoehe?18:10),y1=y0+ph,hoehe=y1+(st.gesamt?40:26);
-    P={x0:x0,x1:x1,y0:y0,y1:y1,L:L,gross:gross,X:X};
+    var ph=st.hatHoehe?(handy?96:132):24,y0=L+(st.hatHoehe?18:10),y1=y0+ph,hoehe=y1+(st.gesamt?40:26);
+    P={x0:x0,x1:x1,y0:y0,y1:y1,L:L,X:X};
     var hmin=Infinity,hmax=-Infinity;
-    if(hatHoehe)st.etappen.forEach(function(e){D.etappen[e].h.forEach(function(h){if(h<hmin)hmin=h;if(h>hmax)hmax=h})});
+    if(st.hatHoehe)st.etappen.forEach(function(e){D.etappen[e].h.forEach(function(h){if(h<hmin)hmin=h;if(h>hmax)hmax=h})});
     if(hmax-hmin<20){var mm=(hmax+hmin)/2;hmin=mm-10;hmax=mm+10}
     var pad=(hmax-hmin)*.12;P.hmin=hmin-pad;P.hmax=hmax+pad*.6;
     function Y(h){return y1-(y1-y0)*(h-P.hmin)/(P.hmax-P.hmin)}
@@ -616,7 +637,7 @@ function aufbauen(host,D){
       if(j%2)aus.push('<rect x="'+a+'" y="'+(y0-6)+'" width="'+(b-a)+'" height="'+(y1-y0+6)+'" fill="rgba(127,127,127,.09)"/>');
     });
     /* Raster und Höhen */
-    if(hatHoehe){
+    if(st.hatHoehe){
       var sh=schritt(P.hmax-P.hmin,handy?3:4);
       for(var h=Math.ceil(P.hmin/sh)*sh;h<=P.hmax;h+=sh){
         var y=Math.round(Y(h))+.5;
@@ -626,12 +647,13 @@ function aufbauen(host,D){
     }else aus.push('<line x1="'+x0+'" x2="'+x1+'" y1="'+(y1+.5)+'" y2="'+(y1+.5)+'" stroke="rgba(127,127,127,.4)"/>');
     /* km-Achse */
     var sk=schritt(st.laenge/1000,(x1-x0)/(handy?70:110))*1000;
+    if(!(sk>0))sk=Math.max(1,st.laenge);  /* Schutz vor einer Endlosschleife bei Strecke 0 */
     for(var k=0;k<=st.laenge+1;k+=sk){
       var last=k+sk>st.laenge+1;
       aus.push('<text x="'+X(k)+'" y="'+(y1+18)+'" text-anchor="middle">'+zahl(k/1000,sk<1000?1:0)+(last?" km":"")+"</text>");
     }
     /* Profil je Etappe */
-    if(hatHoehe)st.etappen.forEach(function(e,j){
+    if(st.hatHoehe)st.etappen.forEach(function(e,j){
       var E=D.etappen[e],farbe=st.gesamt?TAGFARBE[e%3]:OR,pts=[];
       for(var i=0;i<E.m.length;i++)pts.push(X(st.off[j]+E.m[i]).toFixed(1)+","+Y(E.h[i]).toFixed(1));
       var a=X(st.off[j]).toFixed(1),b=X(st.off[j]+E.laenge).toFixed(1);
@@ -646,7 +668,7 @@ function aufbauen(host,D){
     });
     /* Einträge: gepunktete Linie von der Leiste zum Profil */
     st.eintraege.forEach(function(x,i){
-      var p=anStelle(x.pos),xx=X(x.pos).toFixed(1),yy=hatHoehe?Y(p.h):y1;
+      var p=anStelle(x.pos),xx=X(x.pos).toFixed(1),yy=st.hatHoehe?Y(p.h):y1;
       aus.push('<line x1="'+xx+'" x2="'+xx+'" y1="'+(unten[i]+3)+'" y2="'+yy+'" stroke="var(--muted,#4A584F)" stroke-opacity=".7" stroke-dasharray="1.5 3"/>');
       aus.push('<circle cx="'+xx+'" cy="'+yy+'" r="3" fill="var(--fg,#1F2A24)" stroke="var(--mat,#fff)" stroke-width="1.2"/>');
     });
@@ -662,7 +684,7 @@ function aufbauen(host,D){
   }
   function cursorZeichnen(){
     if(!P.X)return;
-    var p=anStelle(st.pos),x=P.X(st.pos),y=hatHoehe?P.Y(p.h):P.y1;
+    var p=anStelle(st.pos),x=P.X(st.pos),y=st.hatHoehe?P.Y(p.h):P.y1;
     var g=elPsvg.querySelector(".pcur");
     if(g){var l=g.firstChild,c=g.lastChild;l.setAttribute("x1",x);l.setAttribute("x2",x);l.setAttribute("y1",P.L+4);l.setAttribute("y2",P.y1+6);
       c.setAttribute("cx",x);c.setAttribute("cy",y)}

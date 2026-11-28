@@ -540,7 +540,7 @@ zwischenspeicher)`:
 
 Hilfsfunktionen: `gpx_lesen` (4.1), `etappe_aufbereiten` (4.2, 4.3), `steigungen`, `naechster_routenpunkt` (3.1),
 `wanderung_zoom`, `route_kacheln`, `kacheln_jpeg` (4.5). Konstanten: `WANDERUNG_DEFAULTS`, `HALT_ABSTAND_M`,
-`FOTO_ABSTAND_M`, `ROUTE_PUNKTE`, `ROUTE_MIN_ABSTAND_M`, `STEIGUNG_FENSTER_M`, `KM_TOLERANZ_M`,
+`ROUTE_PUNKTE`, `ROUTE_MIN_ABSTAND_M`, `STEIGUNG_FENSTER_M`, `KM_TOLERANZ_M`,
 `WANDERUNG_MAX_ZOOM`, `WANDERUNG_WELT_Z`, `WANDERUNG_KARTE`, `WANDERUNG_KARTE_RAND`.
 
 ### 15.2 Datenformat
@@ -609,6 +609,11 @@ Das Passepartout (5) gehört zur Component (`:host`), damit sie auch auf fremden
     die Testseite einen einfachen Ersatz.
 11. **Bergfex-Hinweis:** Fehlen Bergfex-Angaben, nennt die Aufbereitung die Etappen, deren Kennzahlen selbst
     berechnet wurden; fehlen nur einzelne Werte, auch deren Namen.
+12. **Start im verborgenen Zustand** (z. B. im zugeklappten Abschnitt am Handy): Solange die Karte keine Größe
+    hat, berechnet das Widget nichts. „Alles zeigen" wird nachgeholt, sobald sie sichtbar wird.
+13. **Etappe ohne Strecke** (ein Punkt oder alle Punkte an derselben Stelle) ist ein Fehler beim Aufbereiten.
+14. **Profil je Ansicht:** Es erscheint, wenn alle Etappen der Ansicht Höhen haben. Fehlen einer Etappe die
+    Höhen, gibt es in „Gesamt" kein Profil, an den übrigen Tagen schon.
 
 ### 15.5 Ungeprüft
 
@@ -623,14 +628,22 @@ Das Passepartout (5) gehört zur Component (`:host`), damit sie auch auf fremden
   streamen, Element im Abschnitt zwischen Karte und Fotoraster einfügen (5), einklappbar mit Pille.
 - Fotos der Tour: Vorschauen aus dem Raster wiederverwenden, eigene Blöcke nur für Fotos außerhalb von
   `[galerie]` (12); die Großansicht muss auf `album-grossansicht` hören.
-- `cmd_init`: GPX-Dateien zusammenfassen (3.4), Blöcke und Kachel-Schätzung schreiben (3.3); `FOTO_ABSTAND_M`
-  und `ETAPPEN_ABSTAND_M` sind dafür vorgesehen.
+- `cmd_init`: GPX-Dateien zusammenfassen (3.4), Blöcke und Kachel-Schätzung schreiben (3.3); dafür kommen die
+  Konstanten `FOTO_ABSTAND_M` und `ETAPPEN_ABSTAND_M` dazu.
 - README.md und SPEC.md um die Schlüssel ergänzen.
 
 ## 16. Prüfen
 
 Zusätzlich zu den Prüfungen in AGENTS.md:
 
+- Prüfskript: `python widgets/wanderung/pruefen.py` (mit `--ohne-browser` nur der Python-Teil).
+  - Python: Kennzahlen der Bergfex-Tour (4.3), GPX-Sonderfälle (4.1), Halt per `lat`/`lon`, alle Fehlerfälle
+    aus 3.2 und eine Etappe ohne Strecke.
+  - Browser (wenn `node` mit Playwright da ist, sonst übersprungen): Start in einem verborgenen Abschnitt,
+    Etappe ohne Strecke, mehrere Mausrad-Ereignisse, Klick auf die Karte schließt das Foto-Fenster, Profil bei
+    einer Etappe ohne Höhen. Das sind Fälle, die früher Fehler hatten (Review von PR #5).
+  - Endet mit Exit-Code 1, wenn eine Prüfung fehlschlägt. Nach jeder Änderung an Aufbereitung oder Widget
+    laufen lassen.
 - Testseite: `python widgets/wanderung/testseite.py <ordner>` oder auf GitHub Pages unter
   `<branch>/wanderung/`. Testfälle:
 
