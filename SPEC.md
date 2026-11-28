@@ -174,6 +174,9 @@ Software-Rendering). **Nicht** geprüft:
   Dateien-Vorschau vermutlich nur eingeschränkt)
 - Es gibt keine automatisierten Tests. Die Testseiten der Web Components (ARCHITEKTUR.md 7) sind zum
   Ansehen gedacht; geprüft wurde das Panorama-Widget in Chrome mit Software-Rendering und vom Nutzer am iPhone (Safari).
+- Wanderungs-Widget (Version 1.7): nur auf seiner Testseite in Chrome (Playwright) geprüft, Desktop- und
+  Handybreite, hell und dunkel; Zwei-Finger-Zoom nur mit nachgestellten Touch-Ereignissen. Nicht geprüft: echte
+  Geräte, Safari, Firefox, echte OpenStreetMap-Kacheln, lange Touren (WANDERUNG.md 15.5)
 
 ## 9. Geplant
 
@@ -221,11 +224,12 @@ Ausdrücklich nicht gewünscht: quer gehaltene und senkrecht geschwenkte Panoram
 - Grundfarbe pro Album wählbar
 - Automatisierte Tests (siehe AGENTS.md)
 
-### 9.5 Wanderungen aus GPX-Dateien (spezifiziert, Entscheidungen offen)
+### 9.5 Wanderungen aus GPX-Dateien (Widget umgesetzt, nicht angeschlossen)
 
 Eigener Abschnitt pro Wanderung mit Karte, Höhenprofil, Regler, Fotos und Halten, ein- oder mehrtägig.
-Vollständig beschrieben in [WANDERUNG.md](WANDERUNG.md). Vor der Umsetzung sind die Fragen in deren
-Abschnitt 14 zu klären.
+Vollständig beschrieben in [WANDERUNG.md](WANDERUNG.md). Seit Version 1.7 gibt es die Component
+`<album-wanderung>` und die Aufbereitung in `fotoalbum.py`, zu sehen auf der Testseite. In der `album.toml`
+ist `[[wanderung]]` noch nicht verwendbar; was dafür fehlt, steht in WANDERUNG.md 15.6.
 
 Die Tabelle `SYMBOLE` hat seit Version 1.7 die Symbole `start`, `tasse`, `berg`, `bett`, `flagge` und
 `kamera`; sie stehen schon den Stationen (6.4) zur Verfügung.

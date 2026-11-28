@@ -14,12 +14,12 @@ etwas am Aussehen änderst.
   Diesen Block nicht anfassen.
 - **Offene Entscheidungen nicht selbst treffen.** SPEC.md Abschnitt 9.1 listet fünf Fragen zum verlinkten
   Modus, die der Nutzer beantworten muss. Erst fragen, dann umsetzen.
-  Ebenso WANDERUNG.md Abschnitt 14 für das Wanderungs-Widget.
   Für den Umbau auf Web Components gilt ARCHITEKTUR.md; Einzelheiten nach deren Abschnitt 8.10 mit dem
   Nutzer klären.
-- **Wanderungs-Widget erst umsetzen, wenn die Architektur steht.** Die Bergfex-Beispieldatei liegt in
-  `widgets/wanderung/testdaten/Natz_-_Schabs_Apfelweg.gpx` (WANDERUNG.md Entscheidung 15). Die Wanderung wird eine Web Component;
-  begonnen wird laut ARCHITEKTUR.md mit dem Panorama. An der Spec weiterarbeiten ist erlaubt.
+- **Wanderungs-Widget:** Die Component (`widgets/wanderung/`) und die Aufbereitung in `fotoalbum.py` sind
+  umgesetzt, aber noch nicht an die `album.toml` angeschlossen (WANDERUNG.md 15.6). Den Anschluss erst nach
+  Auftrag des Nutzers umsetzen. Die Bergfex-Referenztour liegt in
+  `widgets/wanderung/testdaten/Natz_-_Schabs_Apfelweg.gpx` (WANDERUNG.md Entscheidung 15).
 - **Die `album.toml` bleibt rückwärtskompatibel (SPEC G6).** Würde eine Änderung eine bisher gültige
   Konfiguration brechen oder anders auswerten: nicht umsetzen, sondern zuerst ausdrücklich darauf hinweisen
   und auf die Entscheidung des Nutzers warten.
@@ -50,7 +50,8 @@ Wie die Vorlage zusammengesetzt wird:
 - Web Components liegen in `widgets/<name>/<name>.js` (ARCHITEKTUR.md 5.1), gemeinsame Hilfen in
   `widgets/gemeinsam/`. `komponenten_js` hängt nur die benutzten an, dazu `UEBERGABE_JS`, das den JSON-Block
   `album-daten` (`%%WIDGETDATEN%%`) per Eigenschaft `daten` an die Elemente mit `data-daten` verteilt.
-  Bisher umgesetzt: `panorama`. Die übrigen Teile stecken noch in `CSS`/`JS`.
+  Bisher umgesetzt: `panorama` und `wanderung` (diese nur auf ihrer Testseite). Die übrigen Teile stecken noch
+  in `CSS`/`JS`.
 - Alles, was aus der Konfiguration ins HTML geht, läuft durch `html.escape`.
 
 ## Regeln für Änderungen
@@ -105,6 +106,8 @@ Weitere bewährte Testdaten (bisher von Hand erzeugt, noch nicht im Repository):
 - Karte: lokaler HTTP-Server, der beliebige Kacheln `/{z}/{x}/{y}.png` liefert; in `[karte]` als `kacheln`
   eintragen. So läuft der Test ohne Internet und ohne den OSM-Server zu belasten.
 - Panorama: liegt jetzt als Erzeuger in `widgets/panorama/testdaten/erzeugen.py`.
+- Wanderung: GPX-Dateien, Fotos und Kacheln erzeugt `widgets/wanderung/testdaten/erzeugen.py`; die Testseite
+  startet dafür einen lokalen Kachelserver.
 - Browser-Automatisierung: Playwright mit Chrome hat funktioniert, für WebGL mit Software-Rendering.
 
 Die übrigen Testdaten kommen mit der Umstellung der jeweiligen Teile auf Web Components in deren
