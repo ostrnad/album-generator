@@ -174,7 +174,7 @@ Software-Rendering). **Nicht** geprüft:
 - ein Album in voller Größe (36 echte Fotos), Ladezeit und Speicherbedarf auf Handys
 - Safari, Firefox, echte Mobilgeräte; lokales Öffnen auf dem iPhone (dort läuft JavaScript in der
   Dateien-Vorschau vermutlich nur eingeschränkt)
-- Es gibt keine automatisierten Tests. Die Testseiten der Web Components (ARCHITEKTUR.md 7) sind zum
+- Automatisierte Tests gibt es nur für die Wanderung (`widgets/wanderung/pruefen.py`, WANDERUNG.md 16). Die Testseiten der Web Components (ARCHITEKTUR.md 7) sind zum
   Ansehen gedacht; geprüft wurde das Panorama-Widget in Chrome mit Software-Rendering und vom Nutzer am iPhone (Safari).
 - Wanderungs-Widget (Version 1.7): nur auf seiner Testseite in Chrome (Playwright) geprüft, Desktop- und
   Handybreite, hell und dunkel; Zwei-Finger-Zoom nur mit nachgestellten Touch-Ereignissen. Nicht geprüft: echte
