@@ -93,7 +93,7 @@ def symbole() -> dict:
         datei = WIDGETS / "gemeinsam" / "symbole.js"
         try:
             text = datei.read_text(encoding="utf-8")
-            _symbol_tabelle = json.loads(text[text.index("{", text.index("AlbumSymbole")):text.rindex("}") + 1])
+            _symbol_tabelle = json.loads(text[text.index("{", text.index("window.AlbumSymbole =")):text.rindex("}") + 1])
         except (OSError, ValueError) as e:
             fehler(f"Symbol-Tabelle {datei} fehlt oder ist kein gültiges JSON ({e}).\n"
                    "       Das Verzeichnis 'widgets' muss neben fotoalbum.py liegen (ganzes Repository verwenden).")
@@ -568,7 +568,6 @@ WANDERUNG_ETAPPE_SCHLUESSEL = {"gpx", "titel", "datum", "von", "bis"}
 WANDERUNG_HALT_SCHLUESSEL = {"etappe", "km", "lat", "lon", "titel", "text", "symbol"}
 WANDERUNG_FOTO_SCHLUESSEL = {"bild", "etappe", "km", "unterschrift"}
 HALT_ABSTAND_M = 200            # Halt mit lat/lon: höchstens so weit von der Route entfernt
-FOTO_ABSTAND_M = 200            # init (später): Fotos höchstens so weit von der Route bekommen einen Block
 ROUTE_PUNKTE = 1500             # höchstens etwa so viele Punkte je Etappe nach dem Vereinfachen
 ROUTE_MIN_ABSTAND_M = 10        # ... mit mindestens diesem Abstand
 STEIGUNG_FENSTER_M = 50         # Höhe zum Berechnen der Steigung: gleitendes Mittel über ± so viele Meter
@@ -671,20 +670,29 @@ def welt_xy(lat: float, lon: float, z: int = WANDERUNG_WELT_Z) -> tuple[float, f
 
 def _auffuellen(werte: list, pos: list[float]) -> list | None:
     """Ergänzt fehlende Werte (None) entlang der Strecke aus den Nachbarn; None, wenn gar keiner da ist."""
-    da = [i for i, v in enumerate(werte) if v is not None]
-    if not da:
+    n = len(werte)
+    vor, nach, letzt = [None] * n, [None] * n, None
+    for i in range(n):  # nächster bekannter Wert davor und danach, je in einem Durchlauf
+        if werte[i] is not None:
+            letzt = i
+        vor[i] = letzt
+    letzt = None
+    for i in range(n - 1, -1, -1):
+        if werte[i] is not None:
+            letzt = i
+        nach[i] = letzt
+    if letzt is None:
         return None
     aus = list(werte)
-    for i in range(len(aus)):
+    for i in range(n):
         if aus[i] is not None:
             continue
-        vor = max((j for j in da if j < i), default=None)
-        nach = min((j for j in da if j > i), default=None)
-        if vor is None or nach is None:
-            aus[i] = werte[nach if vor is None else vor]
+        a, b = vor[i], nach[i]
+        if a is None or b is None:
+            aus[i] = werte[b if a is None else a]
         else:
-            f = (pos[i] - pos[vor]) / (pos[nach] - pos[vor]) if pos[nach] > pos[vor] else 0.0
-            aus[i] = werte[vor] + f * (werte[nach] - werte[vor])
+            f = (pos[i] - pos[a]) / (pos[b] - pos[a]) if pos[b] > pos[a] else 0.0
+            aus[i] = werte[a] + f * (werte[b] - werte[a])
     return aus
 
 
@@ -848,9 +856,13 @@ def kacheln_jpeg(vorlage: str, kacheln: list[tuple[int, int, int]], qualitaet: i
         except OSError as e:
             fehler(f"Kachel {z}/{x}/{y} ließ sich nicht laden ({e}).\n"
                    "       Netzverbindung und die Adresse in 'kacheln' prüfen.")
-        with Image.open(io.BytesIO(roh)) as im:
-            buf = io.BytesIO()
-            im.convert("RGB").save(buf, "JPEG", quality=qualitaet, optimize=True)
+        buf = io.BytesIO()
+        try:
+            with Image.open(io.BytesIO(roh)) as im:
+                im.convert("RGB").save(buf, "JPEG", quality=qualitaet, optimize=True)
+        except OSError as e:  # auch UnidentifiedImageError, z. B. eine HTML-Fehlerseite statt eines Bildes
+            fehler(f"Kachel {z}/{x}/{y} von {url} ist kein lesbares Bild ({e}).\n"
+                   "       Die Adresse in 'kacheln' prüfen; sie muss Bilder liefern.")
         return base64.b64encode(buf.getvalue()).decode("ascii")
 
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -908,6 +920,9 @@ def wanderung_daten(w: dict, basis: Path, fotos: dict, kachel_nr: int = 1,
         if not pfad.is_file():
             fehler(f"{ewo}: GPX-Datei nicht gefunden: {pfad}")
         et = etappe_aufbereiten(gpx_lesen(pfad), ein["eigene_kennzahlen"])
+        if et["laenge"] < ROUTE_MIN_ABSTAND_M:
+            fehler(f"{ewo}: {pfad.name} hat keine Strecke (nur ein Punkt oder alle Punkte an derselben Stelle).\n"
+                   "       Eine andere GPX-Datei verwenden oder die Etappe entfernen.")
         if et["selbst"] and not ein["eigene_kennzahlen"]:
             alle = len(et["selbst"]) == len(et["kennzahlen"])
             selbst_gesamt.append(str(n) if alle else f"{n} ({', '.join(et['selbst'])})")

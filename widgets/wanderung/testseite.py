@@ -16,7 +16,6 @@ from __future__ import annotations
 import contextlib
 import html
 import io
-import json
 import re
 import shutil
 import sys
@@ -165,7 +164,6 @@ def faelle(ordner: Path, kacheln: str) -> list[dict]:
             "inhalt": '<section style="grid-column:1/-1"><album-wanderung data-daten="wanderung-1"></album-wanderung></section>',
             "widget_daten": {"wanderung-1": daten},
             "bloecke": bloecke + [fa.eingebettet(k, b64) for k, b64 in kachelbloecke] + [GROSSANSICHT_JS],
-            "groesse": len(json.dumps(daten)),
         })
     return ergebnis
 
