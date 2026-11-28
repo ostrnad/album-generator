@@ -1,7 +1,8 @@
 # ARCHITEKTUR – Rumpfseite und Web Components
 
-**Stand: in Umsetzung.** Umgesetzt ist das Panorama (Version 1.6, `widgets/panorama/`); alle übrigen Teile
-stecken noch in `fotoalbum.py`. Die Entscheidungen stehen in Abschnitt 2, ihre Herleitung in Abschnitt 8. Was
+**Stand: in Umsetzung.** Umgesetzt sind das Panorama (Version 1.6, `widgets/panorama/`) und die
+Wanderung (Version 1.7, `widgets/wanderung/`, noch nicht an die `album.toml` angeschlossen); alle übrigen
+Teile stecken noch in `fotoalbum.py`. Die Entscheidungen stehen in Abschnitt 2, ihre Herleitung in Abschnitt 8. Was
 erst bei der Umsetzung festgelegt wird, steht in 8.10. Zum Vorgehen siehe Abschnitt 10.
 
 Dieses Dokument beschreibt, wie die erzeugte Seite künftig aufgebaut ist und wie der Bau sie zusammensetzt.
@@ -183,7 +184,7 @@ Bisherige Teile und was aus ihnen wird:
 | Stationen | 6.4, 6.5 | Component | vollständig, einklappbar | nichts |
 | Karte mit Wegpunkten | 6.5, 6.6 | Component | vollständig, einklappbar | nichts |
 | Panorama | 6.7, PANORAMA.md | Component | flacher Streifen | gewöhnliches Foto im Raster, ohne Großansicht |
-| Wanderung (geplant) | WANDERUNG.md | Component | Abschnittskopf und Kennzahlen (WANDERUNG 13.1) | nichts |
+| Wanderung | WANDERUNG.md | Component (nur Testseite) | – | nichts (WANDERUNG 13.1) |
 
 ## 5. Bau
 
@@ -255,7 +256,7 @@ Die Aufteilung in Widgets ist auch die Aufteilung der Tests:
 - **Ausnahme Referenz:** Die echte Bergfex-Tour `widgets/wanderung/testdaten/Natz_-_Schabs_Apfelweg.gpx` bleibt
   im Repository. Sie dient als Referenz für den Aufbau einer Bergfex-Datei und die Kennzahlen (WANDERUNG
   4.3). Für weitere Fälle (mehrere Spuren, mehrere Stücke, ohne Höhe oder Zeit, nur `rte`, mehrtägig) kommen
-  synthetische Tracks dazu. Bei der Umsetzung der Wanderung zieht die Datei in deren Verzeichnis um.
+  synthetische Tracks dazu. Sie liegt im Verzeichnis der Wanderung (`widgets/wanderung/testdaten/`).
 - **Eingecheckt oder erzeugt:** Grundsätzlich werden die Testdaten als fertige Dateien eingecheckt. Lassen
   sie sich mit wenig Aufwand deterministisch erzeugen, darf stattdessen ein Skript im Verzeichnis der
   Component sie erzeugen. Deterministisch heißt: gleicher Inhalt bei jedem Lauf, ohne Zufall und ohne Netz.
@@ -361,6 +362,15 @@ Mit dem Panorama festgelegt (gilt für alle folgenden Widgets):
 - Schrift: CSS-Variable `--album-schrift`, Standard ist die Schrift der Seite.
 - Die Ansicht ohne JavaScript steht als Inhalt im Element (z. B. ein `<img>`); die Component verdeckt sie
   durch ihr Shadow DOM, sobald sie läuft.
+
+Mit der Wanderung festgelegt:
+
+- Ereignis „Großansicht öffnen" (3.3): `album-grossansicht`, am auslösenden Element, `bubbles` und `composed`;
+  `detail = {bilder: [{bild, unterschrift}], start}` mit den `id`s der großen Bilder in der Reihenfolge des
+  Widgets.
+- Abdunkeln fremder Bilder im Dunkelmodus (Karte): CSS-Variable `--karte-filter`, im Album dunkel gesetzt.
+- Ein Widget mit eigenem Abschnitt bringt sein Passepartout selbst mit (`:host`).
+- Die Symbole kommen als SVG-Inhalt im JSON mit (Tabelle `SYMBOLE` in `fotoalbum.py`).
 
 ## 9. Bei der Umsetzung anzupassen
 
