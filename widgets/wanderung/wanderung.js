@@ -1,8 +1,9 @@
 /* ── <album-wanderung>: Wanderung mit Karte, Höhenprofil, Regler, Fotos und Halten, ein- oder mehrtägig ──
    Beschreibung: WANDERUNG.md, Architektur: ARCHITEKTUR.md.
 
-   Eingabe:  element.daten = Ausschnitt nach WANDERUNG.md 15 (erzeugt von fotoalbum.py, wanderung_daten).
+   Eingabe:  element.daten = Ausschnitt nach WANDERUNG.md 15.2 (erzeugt von fotoalbum.py, wanderung_daten).
              Kacheln und Fotos verweisen per id auf eingebettete Bilder (AlbumEinbettung, einbettung.js).
+             Symbole kommen nur als Name; gezeichnet werden sie aus window.AlbumSymbole (symbole.js).
    Inhalt:   keiner; ohne JavaScript ist nichts zu sehen (ARCHITEKTUR.md 4, G2′).
    Aussehen: Farben über --fg, --muted, --mat, --mat-shadow, --btn-bg, --btn-fg, --nav-bg, --nav-shadow, --linie;
              --karte-filter dunkelt im Dunkelmodus das Kartenbild ab; Schrift über --album-schrift.
@@ -182,7 +183,6 @@ function aufbauen(host,D){
   var handyMQ=window.matchMedia("(max-width:700px)");
   var mehrtaegig=D.etappen.length>1;
   var hatHoehe=D.etappen.every(function(e){return e.h&&e.h.length});
-  var symbole=D.symbole||{};
 
   /* Kacheln: "z/x/y" -> id, Grenzen je Zoomstufe */
   var kacheln={},grenzen={},zoomstufen=[];
@@ -227,7 +227,8 @@ function aufbauen(host,D){
   var st={ansicht:0,auswahl:-1,zuletzt:-1,pos:0,fenster:false,stufe:0,cam:{x:0,y:0,z:0},
           eintraege:[],etappen:[],off:[],laenge:0,G:[],marken:[],plaketten:[]};
 
-  function symbolHtml(name,gr){var s=symbole[name];return s?svg(s,gr||17,2.2):'<span class="pkt"></span>'}
+  /* Symbol aus der gemeinsamen Tabelle (symbole.js); unbekannt oder ohne Tabelle: einfacher Punkt */
+  function symbolHtml(name,gr){var s=window.AlbumSymbole&&AlbumSymbole[name];return s?svg(s,gr||17,2.2):'<span class="pkt"></span>'}
   function eintragSymbol(e){return e.art==="foto"?"kamera":e.symbol||"punkt"}
   function etappenNr(e){return D.etappen.length>1?"Tag "+(e+1):""}
 

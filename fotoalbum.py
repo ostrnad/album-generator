@@ -71,18 +71,6 @@ KARTE_DEFAULTS = {
     "kacheln": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
     "quelle": "© OpenStreetMap-Mitwirkende",
 }
-# Symbole für Stationen und Halte von Wanderungen: Name -> Inhalt eines 24×24-SVG (Strichzeichnung).
-# None = normaler Aufzählungspunkt. Neues Symbol = neue Zeile hier; der Name ist dann als  symbol = "…"  erlaubt.
-SYMBOLE = {
-    "punkt": None,
-    "start": '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/>',
-    "haus": '<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/>',
-    "tasse": '<path d="M5 9h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z"/><path d="M16 10h2a2 2 0 0 1 0 4h-2"/><path d="M8 4v2M12 4v2"/>',
-    "berg": '<path d="M3 19l6-10 4 6 3-4 5 8z"/>',
-    "bett": '<path d="M3 6v13"/><path d="M3 15h18v4"/><path d="M21 15v-3a3 3 0 0 0-3-3h-7v6"/><circle cx="7" cy="11" r="1.6"/>',
-    "flagge": '<path d="M5 21V4"/><path d="M5 5h12l-2.5 4 2.5 4H5"/>',
-    "kamera": '<path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
-}
 KARTE_W, KARTE_H = 1500, 1000  # Größe des eingebetteten Kartenbildes in Pixeln
 WEGPUNKT_RADIUS_KM = 1.0       # init: aufeinanderfolgende Fotos in diesem Umkreis werden ein Wegpunkt
 
@@ -91,6 +79,25 @@ WEGPUNKT_RADIUS_KM = 1.0       # init: aufeinanderfolgende Fotos in diesem Umkre
 
 def fehler(msg: str) -> "None":
     sys.exit(f"Fehler: {msg}")
+
+
+_symbol_tabelle: dict | None = None
+
+
+def symbole() -> dict:
+    """Die gemeinsame Symbol-Tabelle aus widgets/gemeinsam/symbole.js: Name -> SVG-Inhalt 24×24, None = Punkt.
+    Die Datei ist die einzige Stelle, an der Symbole stehen; Web Components lesen sie im Browser."""
+    global _symbol_tabelle
+    if _symbol_tabelle is None:
+        import json
+        datei = WIDGETS / "gemeinsam" / "symbole.js"
+        try:
+            text = datei.read_text(encoding="utf-8")
+            _symbol_tabelle = json.loads(text[text.index("{", text.index("AlbumSymbole")):text.rindex("}") + 1])
+        except (OSError, ValueError) as e:
+            fehler(f"Symbol-Tabelle {datei} fehlt oder ist kein gültiges JSON ({e}).\n"
+                   "       Das Verzeichnis 'widgets' muss neben fotoalbum.py liegen (ganzes Repository verwenden).")
+    return _symbol_tabelle
 
 
 def exif_lesen(pfad: Path) -> tuple[str, dt.date | None, tuple[float, float] | None]:
@@ -280,7 +287,7 @@ def cmd_init(args) -> None:
     z.append("# ── Stationen (optional) ──")
     z.append("# Zeitleiste zwischen Kopf und Karte, z. B. was an welchem Tag unternommen wurde. Ein Block pro Eintrag,")
     z.append("# Reihenfolge wie hier. 'name' und 'text' sind frei; mindestens eines von beiden muss gefüllt sein.")
-    z.append(f"# 'symbol' ist optional: {', '.join(sorted(SYMBOLE))} (Standard: punkt). Zum Aktivieren die # entfernen.")
+    z.append(f"# 'symbol' ist optional: {', '.join(sorted(symbole()))} (Standard: punkt). Zum Aktivieren die # entfernen.")
     z.append("")
     z.append("# [[station]]")
     z.append('# name = "Ferienwohnung"')
@@ -528,13 +535,13 @@ def stationen_html(cfg: dict) -> str:
         if not name and not text:
             fehler(f"Station {i}: 'name' oder 'text' muss angegeben sein.")
         symbol = str(st.get("symbol", "punkt")).strip().lower()
-        if symbol not in SYMBOLE:
-            fehler(f"Station {i}: unbekanntes Symbol {symbol!r}. Verfügbar: {', '.join(sorted(SYMBOLE))}")
-        if SYMBOLE[symbol] is None:
+        if symbol not in symbole():
+            fehler(f"Station {i}: unbekanntes Symbol {symbol!r}. Verfügbar: {', '.join(sorted(symbole()))}")
+        if symbole()[symbol] is None:
             marke = '<span class="zl-punkt"></span>'
         else:
             marke = ('<span class="zl-symbol"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" '
-                     f'stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">{SYMBOLE[symbol]}</svg></span>')
+                     f'stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">{symbole()[symbol]}</svg></span>')
         n = f'<span class="zl-name">{esc(name)}</span>' if name else ""
         t = f'<span class="zl-text">{esc(text)}</span>' if text else ""
         zeilen.append(f'<li>{marke}<div class="zl-eintrag">{n}{t}</div></li>')
@@ -961,8 +968,8 @@ def wanderung_daten(w: dict, basis: Path, fotos: dict, kachel_nr: int = 1,
         if not titel_h and not text_h:
             fehler(f"{ewo}: 'titel' oder 'text' muss gefüllt sein.")
         symbol = str(h.get("symbol", "punkt")).strip().lower()
-        if symbol not in SYMBOLE:
-            fehler(f"{ewo}: unbekanntes Symbol {symbol!r}. Verfügbar: {', '.join(sorted(SYMBOLE))}")
+        if symbol not in symbole():
+            fehler(f"{ewo}: unbekanntes Symbol {symbol!r}. Verfügbar: {', '.join(sorted(symbole()))}")
         hat_km, hat_lat, hat_lon = "km" in h, "lat" in h, "lon" in h
         if hat_km and (hat_lat or hat_lon):
             fehler(f"{ewo}: Bitte entweder 'km' ODER 'lat'/'lon' angeben, nicht beides.")
@@ -1066,10 +1073,9 @@ def wanderung_daten(w: dict, basis: Path, fotos: dict, kachel_nr: int = 1,
         print(f"{wo}: {len(bloecke)} Kacheln, {mb(groesse)}")
     kacheln = [[z, x, y, kennung] for (z, x, y), (kennung, _) in zip(liste, bloecke)]
 
-    benutzte = {"kamera"} | {e["symbol"] for e in eintraege if e["art"] == "halt"}
     daten = {"version": 1, "titel": titel, "grundkarte": ein["grundkarte"], "quelle": ein["quelle"] if liste else "",
              "welt_z": WANDERUNG_WELT_Z, "kennzahlen": gesamt, "etappen": aus_etappen, "eintraege": eintraege,
-             "ansichten": ansichten, "kacheln": kacheln, "symbole": {s: SYMBOLE[s] for s in sorted(benutzte)}}
+             "ansichten": ansichten, "kacheln": kacheln}
     return daten, bloecke
 
 
@@ -1262,11 +1268,16 @@ def widget_daten_json(widget_daten: dict) -> str:
     return f'<script type="application/json" id="album-daten">{roh}</script>'
 
 
+# Gemeinsame Hilfen aus widgets/gemeinsam/, die eine Component außer einbettung.js braucht
+KOMPONENTEN_BRAUCHEN = {"wanderung": ["symbole"]}
+
+
 def komponenten_js(namen: list[str]) -> str:
     """Liest die benutzten Web Components aus widgets/ (plus gemeinsame Hilfen) für die Einbettung."""
     if not namen:
         return ""
-    dateien = [WIDGETS / "gemeinsam" / "einbettung.js"] + [WIDGETS / n / f"{n}.js" for n in namen]
+    gemeinsam = ["einbettung"] + sorted({g for n in namen for g in KOMPONENTEN_BRAUCHEN.get(n, [])})
+    dateien = [WIDGETS / "gemeinsam" / f"{g}.js" for g in gemeinsam] + [WIDGETS / n / f"{n}.js" for n in namen]
     teile = []
     for d in dateien:
         if not d.is_file():
