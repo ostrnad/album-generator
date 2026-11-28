@@ -1,7 +1,7 @@
 # SPEC – fotoalbum.py
 
 Verbindliche Beschreibung dessen, was das Tool tut und tun soll. Abschnitte 1–7 beschreiben den umgesetzten
-Stand (Version `1.6`), Abschnitt 8 die bekannten Lücken, Abschnitt 9 das Geplante mit offenen Entscheidungen.
+Stand (Version `1.7`), Abschnitt 8 die bekannten Lücken, Abschnitt 9 das Geplante mit offenen Entscheidungen.
 
 ## 1. Ziel und Grundsätze
 
@@ -110,7 +110,8 @@ Fehler enden mit `Fehler: …` und Exit-Code ≠ 0. Meldungen sind deutsch.
 - Felder: `name` (frei, z. B. „Tag 1"), `text`, `symbol`. `name` oder `text` muss gefüllt sein.
 - Darstellung: senkrechte Linie, pro Eintrag eine Marke, `name` klein darüber, `text` darunter; max. 720 px.
 - **Symbole:** Tabelle `SYMBOLE` im Code (Name → SVG-Inhalt 24×24, `None` = Aufzählungspunkt). Vorhanden:
-  `punkt` (Standard) und `haus`. Kein Eintrag bekommt automatisch ein Symbol. Ein unbekannter Name ist ein
+  `punkt` (Standard), `start`, `haus`, `tasse`, `berg`, `bett`, `flagge` und `kamera` (seit Version 1.7; dieselbe
+  Tabelle nutzen später die Halte der Wanderung, WANDERUNG.md Entscheidung 10). Kein Eintrag bekommt automatisch ein Symbol. Ein unbekannter Name ist ein
   Fehler, der die verfügbaren Namen nennt. Erweitern = eine Zeile in `SYMBOLE`.
 
 ### 6.5 Einklappbare Abschnitte
@@ -226,9 +227,8 @@ Eigener Abschnitt pro Wanderung mit Karte, Höhenprofil, Regler, Fotos und Halte
 Vollständig beschrieben in [WANDERUNG.md](WANDERUNG.md). Vor der Umsetzung sind die Fragen in deren
 Abschnitt 14 zu klären.
 
-Mit der Umsetzung bekommt die Tabelle `SYMBOLE` die Symbole `start`, `tasse`, `berg`, `bett`, `flagge`
-und `kamera`.
-Sie stehen dann auch den Stationen (6.4) zur Verfügung.
+Die Tabelle `SYMBOLE` hat seit Version 1.7 die Symbole `start`, `tasse`, `berg`, `bett`, `flagge` und
+`kamera`; sie stehen schon den Stationen (6.4) zur Verfügung.
 
 ### 9.6 Bilder zentral, Widgets verweisen (entschieden, nicht umgesetzt)
 

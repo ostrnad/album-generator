@@ -44,7 +44,7 @@ try:
 except ModuleNotFoundError:
     HEIF_OK = False
 
-VERSION = "1.6"
+VERSION = "1.7"
 CONFIG_NAME = "album.toml"
 JPEG_EXT = {".jpg", ".jpeg"}
 HEIC_EXT = {".heic", ".heif"}
@@ -71,11 +71,17 @@ KARTE_DEFAULTS = {
     "kacheln": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
     "quelle": "© OpenStreetMap-Mitwirkende",
 }
-# Symbole für Stationen: Name -> Inhalt eines 24×24-SVG (Strichzeichnung). None = normaler Aufzählungspunkt.
-# Neues Symbol = neue Zeile hier; der Name ist dann als  symbol = "…"  in [[station]] erlaubt.
+# Symbole für Stationen und Halte von Wanderungen: Name -> Inhalt eines 24×24-SVG (Strichzeichnung).
+# None = normaler Aufzählungspunkt. Neues Symbol = neue Zeile hier; der Name ist dann als  symbol = "…"  erlaubt.
 SYMBOLE = {
     "punkt": None,
+    "start": '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/>',
     "haus": '<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/>',
+    "tasse": '<path d="M5 9h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z"/><path d="M16 10h2a2 2 0 0 1 0 4h-2"/><path d="M8 4v2M12 4v2"/>',
+    "berg": '<path d="M3 19l6-10 4 6 3-4 5 8z"/>',
+    "bett": '<path d="M3 6v13"/><path d="M3 15h18v4"/><path d="M21 15v-3a3 3 0 0 0-3-3h-7v6"/><circle cx="7" cy="11" r="1.6"/>',
+    "flagge": '<path d="M5 21V4"/><path d="M5 5h12l-2.5 4 2.5 4H5"/>',
+    "kamera": '<path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
 }
 KARTE_W, KARTE_H = 1500, 1000  # Größe des eingebetteten Kartenbildes in Pixeln
 WEGPUNKT_RADIUS_KM = 1.0       # init: aufeinanderfolgende Fotos in diesem Umkreis werden ein Wegpunkt

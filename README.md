@@ -5,7 +5,7 @@ CSS und JavaScript sind eingebettet; neben der HTML-Datei gibt es keine weiteren
 
 Ausgelegt auf etwa 30–40 Bilder pro Album, für Desktop und Handy, mit hellem und dunklem Design.
 
-Stand: Version `1.6`.
+Stand: Version `1.7`.
 
 ## Voraussetzungen
 
@@ -72,7 +72,7 @@ panorama_bildwinkel = 54.3    # von init aus EXIF berechnet; fehlt die Zeile, gi
 [[station]]                   # optional: Zeitleiste zwischen Kopf und Karte
 name = "Ferienwohnung"        # frei, z. B. "Tag 1" oder ein Datum
 text = "Dorfstraße 1 in Musterdorf"
-symbol = "haus"               # optional: haus oder punkt (Standard)
+symbol = "haus"               # optional: punkt (Standard), start, haus, tasse, berg, bett, flagge, kamera
 
 [[station]]
 name = "Tag 1"
