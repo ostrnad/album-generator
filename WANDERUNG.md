@@ -115,7 +115,7 @@ Mit `lat`/`lon` sucht der Bau den nächsten Punkt der Route und nimmt dessen Eta
   derselben Stelle zweimal vorbeiführt.
 - Sind zwei Routenpunkte gleich nah, gilt der frühere.
 - Im Album steht danach nur Etappe und km, nicht die Koordinate.
-| `symbol` | `punkt` | ein Name aus der gemeinsamen Tabelle `SYMBOLE` (Entscheidung 10) |
+| `symbol` | `punkt` | ein Name aus der gemeinsamen Symbol-Tabelle (Entscheidung 10) |
 
 `[[wanderung.foto]]`
 
@@ -496,14 +496,16 @@ Einzelheiten, die erst bei der Umsetzung festgelegt wurden, stehen in 15.4.
    Bau nennt die genauen Werte (4.5).
 7. **Datum einer Etappe:** *Entschieden:* `init` schreibt es aus der GPX-Zeit, sonst aus dem ersten Foto mit
    Kommentar. Der Bau holt nichts nach. Siehe 3.3.
-8. **Symbole:** *Entschieden:* feste Liste im Programm (`SYMBOLE`). Alle Symbole der Liste sind erlaubt, auch `kamera`.
+8. **Symbole:** *Entschieden:* feste Liste im Programm (`widgets/gemeinsam/symbole.js`). Alle Symbole der Liste sind erlaubt, auch `kamera`.
    Eigene Symbole über die `album.toml` (z. B. als SVG) gibt es nicht. Ein unbekannter Name ist ein Fehler, der
    die verfügbaren Namen nennt. Neue Symbole kommen per Änderung am Programm dazu.
 9. **Symbol des Starts und Standard-Symbol eines Halts:** *Entschieden:* Der Start bekommt ein neues Symbol
    `start`, einen Kreis mit Punkt in der Mitte. Ein Halt ohne `symbol` bekommt `punkt`, wie eine Station.
-10. **Gemeinsame Symbol-Tabelle:** *Entschieden:* Halte und Stationen nutzen dieselbe Tabelle `SYMBOLE` mit
+10. **Gemeinsame Symbol-Tabelle:** *Entschieden:* Halte und Stationen nutzen dieselbe Tabelle mit
     `punkt`, `start`, `haus`, `tasse`, `berg`, `bett`, `flagge`, `kamera`. Stationen bekommen damit die neuen Symbole
-    dazu; ihr Standard bleibt `punkt` (G6).
+    dazu; ihr Standard bleibt `punkt` (G6). Die Tabelle steht an einer einzigen Stelle,
+    `widgets/gemeinsam/symbole.js` (`window.AlbumSymbole`); `fotoalbum.py` liest dieselbe Datei (`symbole()`).
+    Das JSON eines Widgets nennt nur den Namen.
 11. **Startzustand:** *Entschieden:* der erste Eintrag der Ansicht ist ausgewählt, meist der Start. Siehe 8.4.
 12. **Kachelquelle:** *Entschieden:* je Wanderung eigene Schlüssel `kacheln` und `quelle`, unabhängig von
     `[karte]`. Siehe 4.5.
@@ -555,8 +557,7 @@ als ISO-Text; Koordinaten der Route als Web-Mercator-Pixel bei Zoomstufe `welt_z
                {"art": "foto", "etappe": 0, "m": 900, "vorschau": "wfoto-1", "gross": "wgross-1",
                 "breite": 1200, "hoehe": 800, "unterschrift": "…"}],
  "ansichten": [{"etappen": [0, 1, 2], "stufen": {"desktop": [12, 14, 15], "handy": [10, 12, 13]}}, …],
- "kacheln": [[14, 8723, 5712, "kachel-1"], …],
- "symbole": {"kamera": "<path …/>", "start": "…", "punkt": null}}
+ "kacheln": [[14, 8723, 5712, "kachel-1"], …]}
 ```
 
 - `kennzahlen` der Tour und je Etappe: fehlende Werte fehlen (4.3, 6.3).
@@ -568,14 +569,14 @@ als ISO-Text; Koordinaten der Route als Web-Mercator-Pixel bei Zoomstufe `welt_z
 - `ansichten`: bei mehrtägigen Touren zuerst „Gesamt", dann je Tag. `stufen` sind die absoluten Zoomstufen je
   Gerät (7.1).
 - `kacheln`: `[z, x, y, id]`.
-- `symbole`: SVG-Inhalte der benutzten Symbole aus `SYMBOLE`, `null` für `punkt`. So gibt es nur eine Tabelle
-  (Entscheidung 10), und die Component bleibt eigenständig.
+- `symbol` an Halten ist nur der Name. Die Zeichnung nimmt die Component aus `symbole.js` (Entscheidung 10);
+  Fotos bekommen dort das Symbol `kamera`. Ein unbekannter Name wird als Punkt gezeichnet.
 
 ### 15.3 Schnittstelle der Component
 
 | | |
 |---|---|
-| Datei | `widgets/wanderung/wanderung.js`, braucht `widgets/gemeinsam/einbettung.js` |
+| Datei | `widgets/wanderung/wanderung.js`, braucht `widgets/gemeinsam/einbettung.js` und `widgets/gemeinsam/symbole.js` |
 | Element | `<album-wanderung>` |
 | Eingabe | Eigenschaft `daten` (15.2); im Album gesetzt aus `album-daten`, Schlüssel im Attribut `data-daten` |
 | Inhalt | keiner (13.1) |

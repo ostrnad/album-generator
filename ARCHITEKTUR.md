@@ -370,7 +370,9 @@ Mit der Wanderung festgelegt:
   Widgets.
 - Abdunkeln fremder Bilder im Dunkelmodus (Karte): CSS-Variable `--karte-filter`, im Album dunkel gesetzt.
 - Ein Widget mit eigenem Abschnitt bringt sein Passepartout selbst mit (`:host`).
-- Die Symbole kommen als SVG-Inhalt im JSON mit (Tabelle `SYMBOLE` in `fotoalbum.py`).
+- Symbole: eine gemeinsame Tabelle in `widgets/gemeinsam/symbole.js` (`window.AlbumSymbole`), die auch
+  `fotoalbum.py` liest. Das JSON nennt nur den Namen. Welche gemeinsamen Dateien eine Component außer
+  `einbettung.js` braucht, steht in `KOMPONENTEN_BRAUCHEN`.
 
 ## 9. Bei der Umsetzung anzupassen
 

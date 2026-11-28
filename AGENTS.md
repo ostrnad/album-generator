@@ -32,8 +32,8 @@ Reihenfolge in der Datei (Zeilennummern verschieben sich, per `grep -n` suchen):
 
 | Abschnitt | Inhalt |
 |---|---|
-| Kopf | Imports, `VERSION`, `DEFAULTS`, `KARTE_DEFAULTS`, `SYMBOLE`, Konstanten |
-| Hilfsfunktionen | `exif_lesen`, `ist_panorama`, `pano_bildwinkel_exif`, `entfernung_km`, `als_datum`, `datum_text`, `zeitraum_text` |
+| Kopf | Imports, `VERSION`, `DEFAULTS`, `KARTE_DEFAULTS`, Konstanten |
+| Hilfsfunktionen | `fehler`, `symbole` (liest `widgets/gemeinsam/symbole.js`), `exif_lesen`, `ist_panorama`, `pano_bildwinkel_exif`, `entfernung_km`, `als_datum`, `datum_text`, `zeitraum_text` |
 | Schritt 1 | `cmd_init` – schreibt die `album.toml` zeilenweise |
 | Schritt 2 | `jpeg_bytes`, `bild_verarbeiten`, `kachel_laden`, `karte_rendern`, `karte_html`, `klappbar`, `stationen_html`, `cmd_build` |
 | Einbettung | `eingebettet`, `panorama_figur`, `widget_daten_json`, `komponenten_js`, `UEBERGABE_JS` |
@@ -48,7 +48,8 @@ Wie die Vorlage zusammengesetzt wird:
 - Platzhalter der Form `%%NAME%%` werden in `cmd_build` per `str.replace` gefüllt. `%%FOTOS%%` und
   `%%DATEN%%` teilen die Seite, damit die großen Base64-Blöcke direkt in die Datei gestreamt werden.
 - Web Components liegen in `widgets/<name>/<name>.js` (ARCHITEKTUR.md 5.1), gemeinsame Hilfen in
-  `widgets/gemeinsam/`. `komponenten_js` hängt nur die benutzten an, dazu `UEBERGABE_JS`, das den JSON-Block
+  `widgets/gemeinsam/` (`einbettung.js`, `symbole.js` mit der gemeinsamen Symbol-Tabelle für Stationen und
+  Halte). `komponenten_js` hängt nur die benutzten an (`KOMPONENTEN_BRAUCHEN` nennt die gemeinsamen Dateien), dazu `UEBERGABE_JS`, das den JSON-Block
   `album-daten` (`%%WIDGETDATEN%%`) per Eigenschaft `daten` an die Elemente mit `data-daten` verteilt.
   Bisher umgesetzt: `panorama` und `wanderung` (diese nur auf ihrer Testseite). Die übrigen Teile stecken noch
   in `CSS`/`JS`.

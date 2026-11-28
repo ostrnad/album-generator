@@ -52,7 +52,7 @@ Fehler enden mit `Fehler: …` und Exit-Code ≠ 0. Meldungen sind deutsch.
 ## 4. `build` – Validierung
 
 - `titel` Pflicht. `datum` und `datum_von`/`datum_bis` schließen sich aus; ein Zeitraum braucht beide Enden.
-- Stationen: `name` oder `text` Pflicht; `symbol` muss in `SYMBOLE` stehen.
+- Stationen: `name` oder `text` Pflicht; `symbol` muss in der Symbol-Tabelle stehen (6.4).
 - Unbekannte Schlüssel in `[einstellungen]` und `[karte]` sind Fehler; Typen müssen zu den Defaults passen.
 - Es muss gelten: `vorschau_klein < vorschau_gross <= vollbild`.
 - Jede `datei` muss existieren (relativ zur `album.toml`). HEIC ohne `pillow-heif` ist ein Fehler.
@@ -109,10 +109,12 @@ Fehler enden mit `Fehler: …` und Exit-Code ≠ 0. Meldungen sind deutsch.
   lose Sammlung besuchter Orte auf der Karte.
 - Felder: `name` (frei, z. B. „Tag 1"), `text`, `symbol`. `name` oder `text` muss gefüllt sein.
 - Darstellung: senkrechte Linie, pro Eintrag eine Marke, `name` klein darüber, `text` darunter; max. 720 px.
-- **Symbole:** Tabelle `SYMBOLE` im Code (Name → SVG-Inhalt 24×24, `None` = Aufzählungspunkt). Vorhanden:
-  `punkt` (Standard), `start`, `haus`, `tasse`, `berg`, `bett`, `flagge` und `kamera` (seit Version 1.7; dieselbe
-  Tabelle nutzen später die Halte der Wanderung, WANDERUNG.md Entscheidung 10). Kein Eintrag bekommt automatisch ein Symbol. Ein unbekannter Name ist ein
-  Fehler, der die verfügbaren Namen nennt. Erweitern = eine Zeile in `SYMBOLE`.
+- **Symbole:** gemeinsame Tabelle in `widgets/gemeinsam/symbole.js` (Name → SVG-Inhalt 24×24, `null` =
+  Aufzählungspunkt). `fotoalbum.py` liest sie über `symbole()`; Web Components zeichnen damit im Browser.
+  Vorhanden: `punkt` (Standard), `start`, `haus`, `tasse`, `berg`, `bett`, `flagge` und `kamera` (seit Version
+  1.7; dieselbe Tabelle nutzen die Halte der Wanderung, WANDERUNG.md Entscheidung 10). Kein Eintrag bekommt
+  automatisch ein Symbol. Ein unbekannter Name ist ein Fehler, der die verfügbaren Namen nennt. Erweitern = eine
+  Zeile in `symbole.js`.
 
 ### 6.5 Einklappbare Abschnitte
 
@@ -231,7 +233,7 @@ Vollständig beschrieben in [WANDERUNG.md](WANDERUNG.md). Seit Version 1.7 gibt 
 `<album-wanderung>` und die Aufbereitung in `fotoalbum.py`, zu sehen auf der Testseite. In der `album.toml`
 ist `[[wanderung]]` noch nicht verwendbar; was dafür fehlt, steht in WANDERUNG.md 15.6.
 
-Die Tabelle `SYMBOLE` hat seit Version 1.7 die Symbole `start`, `tasse`, `berg`, `bett`, `flagge` und
+Die Symbol-Tabelle (`widgets/gemeinsam/symbole.js`) hat seit Version 1.7 die Symbole `start`, `tasse`, `berg`, `bett`, `flagge` und
 `kamera`; sie stehen schon den Stationen (6.4) zur Verfügung.
 
 ### 9.6 Bilder zentral, Widgets verweisen (entschieden, nicht umgesetzt)
