@@ -213,8 +213,8 @@ FARBEN = [(214, 96, 77), (86, 150, 214), (112, 180, 98), (222, 186, 82), (150, 1
 FORMATE = [(1200, 800), (800, 1200), (1000, 1000), (1200, 900), (900, 1200), (1400, 800)]
 
 
-def foto(ordner: Path, nummer: int) -> Path:
-    """Einfarbiges Testfoto mit großer Nummer."""
+def foto(ordner: Path, nummer: int, gps: tuple[float, float] | None = None, zeit: dt.datetime | None = None) -> Path:
+    """Einfarbiges Testfoto mit großer Nummer; mit gps (lat, lon) und zeit auch mit diesen EXIF-Angaben (für init)."""
     ordner.mkdir(parents=True, exist_ok=True)
     w, h = FORMATE[(nummer - 1) % len(FORMATE)]
     im = Image.new("RGB", (w, h), FARBEN[(nummer - 1) % len(FARBEN)])
@@ -222,7 +222,17 @@ def foto(ordner: Path, nummer: int) -> Path:
     d.rectangle((40, 40, w - 41, h - 41), outline=(255, 255, 255), width=6)
     d.text((70, 60), f"Foto {nummer}", fill=(255, 255, 255), font_size=min(w, h) // 6)
     pfad = ordner / f"foto-{nummer}.jpg"
-    im.save(pfad, "JPEG", quality=85)
+    exif = Image.Exif()
+    if zeit:
+        exif.get_ifd(0x8769)[36867] = zeit.strftime("%Y:%m:%d %H:%M:%S")
+    if gps:
+        def dms(v):
+            v = abs(v)
+            g, m = int(v), int(abs(v) * 60) % 60
+            return (float(g), float(m), round((v - g - m / 60) * 3600, 4))
+        exif.get_ifd(0x8825).update({1: "N" if gps[0] >= 0 else "S", 2: dms(gps[0]),
+                                     3: "E" if gps[1] >= 0 else "W", 4: dms(gps[1])})
+    im.save(pfad, "JPEG", quality=85, exif=exif.tobytes())
     return pfad
 
 

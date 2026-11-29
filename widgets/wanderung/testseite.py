@@ -5,8 +5,8 @@ Aufruf:  python widgets/wanderung/testseite.py <ausgabeordner>
 
 Erzeugt die synthetischen Testdaten (testdaten/erzeugen.py), bereitet jede Wanderung mit fotoalbum.wanderung_daten
 auf wie später der Bau und schreibt die Testseite samt Fallseiten nach <ausgabeordner>. Die Kacheln liefert ein
-lokaler Kachelserver mit erfundener Landschaft; es geht nichts ins Internet. Die Wanderung ist noch nicht an die
-album.toml angeschlossen; deshalb gibt es kein Beispielalbum.
+lokaler Kachelserver mit erfundener Landschaft; es geht nichts ins Internet. Dazu kommt ein Beispielalbum mit der
+Dreitagestour, erzeugt mit `fotoalbum.py init` und gebaut mit `fotoalbum.py build`.
 
 Fotos der Tour öffnen die Großansicht <album-grossansicht> (GROSSANSICHT.md) über das Ereignis
 "album-grossansicht"; die großen Bilder stehen wie Fotos außerhalb der Galerie in <script>-Blöcken.
@@ -14,10 +14,13 @@ Fotos der Tour öffnen die Großansicht <album-grossansicht> (GROSSANSICHT.md) �
 from __future__ import annotations
 
 import contextlib
+import datetime as dt
 import html
 import io
+import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -148,19 +151,56 @@ def faelle(ordner: Path, kacheln: str) -> list[dict]:
     return ergebnis
 
 
+def beispielalbum(ordner: Path, ausgabe: Path, kacheln: str) -> None:
+    """Album mit der Dreitagestour: init schlägt Wanderung und Fotos vor, dazu von/bis, ein Halt und eine [galerie],
+    in der ein Foto der Tour fehlt (es steht dann nur in der Tour)."""
+    for name, pfad in erzeugen.gpx_schreiben(ordner).items():
+        if name not in ("tag1", "tag2", "tag3"):
+            pfad.unlink()
+    unterschriften = ["Aufstieg durch den Wald", "Letzter Anstieg vor dem Grat", "Morgenstimmung am Grat",
+                      "Abstieg ins Tal", "Am See"]
+    stellen = [("tag1", 200), ("tag2", 300), ("tag2", 450), ("tag3", 400), None]
+    for i, stelle in enumerate(stellen, 1):
+        p = erzeugen.tour_punkte(stelle[0])[stelle[1]] if stelle else None
+        erzeugen.foto(ordner, i, p[:2] if p else None, p[3] if p else dt.datetime(2026, 8, 7, 9, 0))
+    subprocess.run([sys.executable, str(fa.__file__), "init", str(ordner)], check=True, stdout=subprocess.DEVNULL)
+    t = (ordner / "album.toml").read_text(encoding="utf-8")
+    t = t.replace('titel = "' + ordner.name + '"', 'titel = "Beispielalbum Wanderung"', 1)
+    t = t.replace("[karte]\nanzeigen = true", "[karte]\nanzeigen = false")
+    t = t.replace(f"# kacheln = {fa.toml_str(fa.WANDERUNG_DEFAULTS['kacheln'])}", f"kacheln = {fa.toml_str(kacheln)}")
+    t = t.replace('titel = "Parkplatz – Berghütte"', 'titel = "Über den Grat zur Alpe"')
+    for nr, (von, bis) in enumerate([("Parkplatz", "Berghütte"), ("Berghütte", "Alpe"), ("Alpe", "Talstation")], 1):
+        t = t.replace(f'gpx = "tag{nr}.gpx"\ntitel = "Tag {nr}"',
+                      f'gpx = "tag{nr}.gpx"\ntitel = "Tag {nr}"\nvon = "{von}"\nbis = "{bis}"')
+    for nr, u in enumerate(unterschriften, 1):
+        t = t.replace(f'datei = "foto-{nr}.jpg"\nunterschrift = ""', f'datei = "foto-{nr}.jpg"\nunterschrift = "{u}"')
+    lat, lon = gipfel(ordner / "tag2.gpx")
+    t += ("\n[[wanderung.halt]]\netappe = 1\nkm = 2.7\ntitel = \"Rast\"\ntext = \"Brotzeit mit Blick ins Tal\"\n"
+          "symbol = \"tasse\"\n\n[[wanderung.halt]]\n"
+          f"lat = {lat}\nlon = {lon}\ntitel = \"Gipfel\"\nsymbol = \"berg\"\n"
+          '\n[galerie]\nbilder = ["foto-1.jpg", "foto-2.jpg", "foto-4.jpg", "foto-5.jpg"]\n')
+    (ordner / "album.toml").write_text(t, encoding="utf-8")
+    # eigener HOME, damit die Testkacheln nicht im Zwischenspeicher des Nutzers landen
+    subprocess.run([sys.executable, str(fa.__file__), "build", str(ordner), "-o", str(ausgabe)], check=True,
+                   env={**os.environ, "HOME": str(ordner)})
+
+
 def main() -> None:
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     ausgabe = Path(sys.argv[1])
-    with tempfile.TemporaryDirectory() as tmp, Kachelserver() as server:
+    ausgabe.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as tmp2, Kachelserver() as server:
         alle = faelle(Path(tmp), server.vorlage)
+        beispielalbum(Path(tmp2), ausgabe / "beispielalbum.html", server.vorlage)
     index = ts.schreiben(
         ausgabe, "Testseite: Wanderung",
         "Wanderungen aus synthetischen GPX-Dateien und der echten Bergfex-Tour, auf erfundenen Kartenkacheln "
         "(Höhenstufen mit Höhenlinien, Aufschrift z/x/y). Versetzte Kacheln oder eine falsch liegende Route fallen "
         "an den Höhenlinien auf. Ohne JavaScript zeigt das Widget nichts (G2′). "
         "Fotos öffnen die Großansicht <album-grossansicht>.",
-        alle, ["wanderung", "grossansicht"])
+        alle, ["wanderung", "grossansicht"],
+        extra_links='<p><a href="beispielalbum.html">Beispielalbum</a> (mit fotoalbum.py init und build erzeugt)</p>')
     print(f"Testseite: {index}")
 
 
