@@ -5,7 +5,7 @@ CSS und JavaScript sind eingebettet; neben der HTML-Datei gibt es keine weiteren
 
 Ausgelegt auf etwa 30–40 Bilder pro Album, für Desktop und Handy, mit hellem und dunklem Design.
 
-Stand: Version `1.8`.
+Stand: Version `1.9`.
 
 ## Voraussetzungen
 
@@ -107,12 +107,13 @@ lon = 8.56780                 # Pflicht
 - **Hell/Dunkel** nach Systemeinstellung, mit Umschalter; die Wahl wird im Browser gemerkt
 - **Stationen** als Zeitleiste mit Symbol pro Eintrag ([STATIONEN.md](STATIONEN.md)); brauchen JavaScript
 - **Einklappbar:** Stationen und Karte lassen sich getrennt ein- und ausklappen; am Desktop sind sie
-  standardmäßig offen, am Handy zu (die Karte auch ohne JavaScript)
+  standardmäßig offen, am Handy zu
 - **Karte** als eingebettetes Bild mit nummerierten Wegpunkten, wahlweise als Route verbunden
+  ([KARTE.md](KARTE.md)); braucht JavaScript
 - **Panorama** ([PANORAMA.md](PANORAMA.md)): hochkant aufgenommene, seitwärts geschwenkte Panoramen werden per WebGL entzerrt; Ziehen
   schwenkt, Plus/Minus, Doppelklick oder zwei Finger zoomen
-- **Ohne JavaScript** bleiben Raster, Unterschriften, Karte und Hell/Dunkel nach System erhalten; die
-  Stationen fehlen dann, ein Hinweis unter dem Kopf sagt das
+- **Ohne JavaScript** bleiben Raster, Unterschriften und Hell/Dunkel nach System erhalten; Stationen und
+  Karte fehlen dann, ein Hinweis unter dem Kopf sagt das
 
 ## Testseiten der Widgets
 

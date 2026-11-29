@@ -1,7 +1,7 @@
 # SPEC – fotoalbum.py
 
 Verbindliche Beschreibung dessen, was das Tool tut und tun soll. Abschnitte 1–7 beschreiben den umgesetzten
-Stand (Version `1.8`), Abschnitt 8 die bekannten Lücken, Abschnitt 9 das Geplante mit offenen Entscheidungen.
+Stand (Version `1.9`), Abschnitt 8 die bekannten Lücken, Abschnitt 9 das Geplante mit offenen Entscheidungen.
 
 ## 1. Ziel und Grundsätze
 
@@ -9,11 +9,11 @@ Stand (Version `1.8`), Abschnitt 8 die bekannten Lücken, Abschnitt 9 das Geplan
 - Minimalistisch-ästhetisch, funktioniert auf Desktop und Handy.
 - **G1 – Eine Datei:** Die HTML-Datei lädt nichts nach. Bilder, Schrift, CSS, JavaScript und Karte sind
   eingebettet. (Geplante Ausnahme: der verlinkte Modus, siehe 9.1.)
-- **G2 – Grundansicht ohne JavaScript:** Titel, Raster, Unterschriften, Karte und Hell/Dunkel nach
+- **G2 – Grundansicht ohne JavaScript:** Titel, Raster, Unterschriften und Hell/Dunkel nach
   Systemeinstellung sind reines HTML/CSS. Großansicht, Speichern, Umschalter und Panorama-Widget sind Zusatz.
   *Entfällt mit der Umstellung auf Web Components* (Entscheidung des Nutzers); an ihre Stelle tritt G2′,
   siehe [ARCHITEKTUR.md](ARCHITEKTUR.md). Bis dahin gilt G2 für den umgesetzten Stand. Die Stationen sind
-  seit Version 1.8 eine Web Component und folgen schon G2′ (6.4).
+  seit Version 1.8, die Karte seit Version 1.9 eine Web Component; beide folgen schon G2′ (6.4, 6.6).
 - **G3 – Keine Foto-Metadaten in der Ausgabe:** EXIF (inkl. GPS) wird nicht übernommen. Ausnahme sind die
   bewusst konfigurierten Wegpunkte.
 - **G4 – Konfiguration von Hand editierbar:** TOML mit deutschen Schlüsseln und erklärenden Kommentaren.
@@ -123,25 +123,24 @@ Fehler enden mit `Fehler: …` und Exit-Code ≠ 0. Meldungen sind deutsch.
 ### 6.5 Einklappbare Abschnitte
 
 - Stationen und Karte (samt Wegpunkt-Liste) sind getrennt einklappbar, jeweils über eine Pille mit Pfeil.
-- Standard: am Desktop offen, am Handy (≤ 700 px) zu.
-- Beide Köpfe sehen gleich aus. Der Zustand wird nicht gemerkt.
-- **Stationen** (seit Version 1.8): Component `<album-abschnitt>` (STATIONEN.md 7). Bis zum ersten Klick folgt
-  der Zustand der Fensterbreite, danach bleibt die Wahl.
-- **Karte:** Umsetzung ohne JavaScript (`klappbar()`): unsichtbare Checkbox plus `<label>`; die Bedeutung von
-  „angehakt" ist je Media-Query umgekehrt (Desktop: angehakt = zu, Handy: angehakt = offen). Folge: Wer die
-  Fensterbreite über die 700-px-Grenze zieht, sieht den Zustand umspringen. Bleibt so, bis die Karte eine
-  Component wird.
+- Standard: am Desktop offen, am Handy (≤ 700 px) zu. Bis zum ersten Klick folgt der Zustand der
+  Fensterbreite, danach bleibt die Wahl. Der Zustand wird nicht gemerkt.
+- Umsetzung: Component `<album-abschnitt>` (STATIONEN.md 7), für die Stationen seit Version 1.8, für die Karte
+  seit Version 1.9. Die frühere Lösung ohne JavaScript (Checkbox, `klappbar()`) entfällt.
 
 ### 6.6 Karte
 
 - Statisches Kartenbild 1500 × 1000 px (JPEG) aus Web-Mercator-Kacheln, beim Bauen geladen und eingebettet.
 - Zoom automatisch: größte Stufe ≤ 15, bei der alle Wegpunkte in 76 % der Breite und 70 % der Höhe passen;
   ein einzelner Wegpunkt: Stufe 12. `zoom` überschreibt.
-- Markierungen sind HTML-Elemente über dem Bild (Position in Prozent), nummeriert in Dateireihenfolge.
+- Seit Version 1.9 die Web Component `<album-karte>` im einklappbaren Abschnitt `<album-abschnitt>`,
+  vollständig beschrieben in [KARTE.md](KARTE.md). Ohne JavaScript ist die Karte nicht zu sehen; der Hinweis
+  unter dem Kopf nennt sie (KARTE.md 10.1).
+- Markierungen liegen über dem Bild (Position in Prozent), nummeriert in Dateireihenfolge.
   Wegpunkte, die weniger als 40 Kartenpixel auseinanderliegen, teilen sich eine Markierung („2 · 4").
 - `art = "route"`: Polylinie in Dateireihenfolge (Luftlinie). `art = "punkte"`: keine Linie.
-- Unter der Karte eine Liste mit Nummer, Text und Datum; Markierungen verlinken per Anker dorthin. Hat kein
-  Wegpunkt Text oder Datum, entfällt die Liste.
+- Unter der Karte eine Liste mit Nummer, Text und Datum; ein Klick auf eine Markierung hebt den Eintrag in der
+  Liste hervor und scrollt bei Bedarf hin. Hat kein Wegpunkt Text oder Datum, entfällt die Liste.
 - Dunkelmodus: CSS-Filter auf dem Kartenbild. Quellenangabe unten rechts auf der Karte.
 - Kachelabruf mit eigenem User-Agent, 2 parallele Verbindungen, Zwischenspeicher `~/.cache/fotoalbum/kacheln`.
 
@@ -160,9 +159,9 @@ Vollständig beschrieben in [PANORAMA.md](PANORAMA.md): Konfiguration, Aufbereit
 - **HEIC → JPEG:** außer Safari zeigt kein verbreiteter Browser HEIC an.
 - **Statische Karte statt Kartenbibliothek:** wahrt G1; Preis: nicht zoom- oder verschiebbar.
 - **Dunkle Passepartouts im Dunkelmodus:** 36 weiße Flächen würden nachts blenden.
-- **Einklappen der Karte per Checkbox statt `<details>` oder JavaScript:** nur so ist der Startzustand je
-  Bildschirmgröße ohne JavaScript verschieden; der Nachteil für Tastatur und Screenreader ist laut G5 egal.
-  Die Stationen brauchen seit Version 1.8 ohnehin JavaScript und klappen per Component (6.5).
+- **Einklappen per Component statt Checkbox** (seit Version 1.9): Die Checkbox war nur nötig, damit der
+  Startzustand je Bildschirmgröße ohne JavaScript verschieden ist (G2). Stationen und Karte brauchen als Web
+  Components ohnehin JavaScript (G2′).
 - **Keine WebGL-Verkleinerung der Fotos:** Browser skalieren bereits gut; WebGL brächte Probleme mit
   Texturgrenzen, Farbprofilen, Pinch-Zoom und lokal geöffneten Dateien. (Empfehlung, vom Nutzer noch nicht
   bestätigt.)
@@ -192,6 +191,9 @@ Software-Rendering). **Nicht** geprüft:
 - Stationen-Widget und `<album-abschnitt>` (Version 1.8): nur in Chrome (Playwright) geprüft, Desktop- und
   Handybreite, hell und dunkel, ohne JavaScript; Aussehen pixelgleich mit Version 1.7. Nicht geprüft: Safari,
   Firefox, echte Geräte (STATIONEN.md 12)
+- Karten-Widget (Version 1.9): nur in Chrome (Playwright) geprüft, Desktop- und Handybreite, hell und dunkel,
+  ohne JavaScript; Aussehen pixelgleich mit Version 1.8. Nicht geprüft: Safari, Firefox, echte Geräte
+  (KARTE.md 12)
 
 ## 9. Geplant
 
