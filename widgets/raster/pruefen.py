@@ -81,7 +81,7 @@ def figuren(seite: str) -> list[dict]:
 
 def grosse(seite: str) -> list[dict]:
     """Die Elemente der Großansicht ohne JavaScript."""
-    teil = seite.split("<album-grossansicht>", 1)[1].split("</album-grossansicht>", 1)[0]
+    teil = re.split(r"<album-grossansicht[^>]*>", seite, maxsplit=1)[1].split("</album-grossansicht>", 1)[0]
     ergebnis = []
     for m in re.finditer(r'<div class="gross" id="(gross-\d+)">(.*?)<p class="gross-text">(.*?)</p></div>', teil, flags=re.S):
         z = re.search(r'gross-zurueck" href="#([^"]+)"', m.group(2))
@@ -176,7 +176,7 @@ def teil_python(ordner: Path) -> None:
                f"<footer>{len(fotos) + len(panos)} Foto{'' if len(fotos) + len(panos) == 1 else 's'}</footer>" in seite)
         pruefe(f"{name}: Raster und Großansicht umschlossen, Raster-Component eingebunden",
                "<album-raster><main class=\"raster\">" in seite and 'customElements.define("album-raster"' in seite
-               and 'window.AlbumFormat' in seite and 'id="voll-' not in seite.split("<album-grossansicht>")[0])
+               and 'window.AlbumFormat' in seite and 'id="voll-' not in seite.split("<album-grossansicht")[0])
 
     g = figuren(seiten["galerie"])
     pruefe("galerie: Reihenfolge, Unterschrift aus der Galerie und leer",
@@ -232,7 +232,8 @@ const {chromium}=require('playwright');
 (async()=>{
 const [,,panoDatei,einesDatei]=process.argv,erg={fehler:[]};
 const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});
-async function sichtbar(p){return p.evaluate(()=>[...document.querySelectorAll('.gross')].filter(g=>getComputedStyle(g).display!=='none').map(g=>g.id))}
+/* sichtbar = hat eine Box; im Shadow-Host ohne <slot> hat der Inhalt keine, obwohl getComputedStyle anderes meldet */
+async function sichtbar(p){return p.evaluate(()=>[...document.querySelectorAll('.gross')].filter(g=>g.getClientRects().length>0).map(g=>g.id))}
 async function geladen(p,id){return p.evaluate(i=>{const x=document.getElementById(i);return x.complete&&x.naturalWidth>0},id)}
 for(const [name,vp] of [["desktop",{width:1200,height:820}],["handy",{width:390,height:844}]]){
   // mit JavaScript
@@ -243,16 +244,16 @@ for(const [name,vp] of [["desktop",{width:1200,height:820}],["handy",{width:390,
   await p.locator('figure.foto a.mat').nth(1).click();await p.waitForTimeout(400);
   r.ereignis=await p.evaluate(()=>window._d);
   r.hash=await p.evaluate(()=>location.hash);
-  r.offen=await p.evaluate(()=>!document.getElementById('lb').hidden);
-  r.zahl=await p.textContent('#lbZahl');r.datum=await p.textContent('#lbDatum');
+  r.offen=await p.evaluate(()=>document.querySelector('album-grossansicht').hasAttribute('offen'));
+  r.zahl=await p.textContent('album-grossansicht .lb-zahl');r.datum=await p.textContent('album-grossansicht .lb-datum');
   r.aktiv=await p.evaluate(()=>document.querySelector('album-raster').hasAttribute('aktiv'));
-  await p.click('#lbWeiter');await p.waitForTimeout(300);
-  r.zahl2=await p.textContent('#lbZahl');r.text2=await p.textContent('#lbUnterschrift');
-  r.bild2=await p.evaluate(()=>{const i=document.getElementById('lbBild');return i.src===document.getElementById('voll-3').src&&i.naturalWidth===1000});
-  const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#lbSpeichern')]);
+  await p.click('album-grossansicht .weiter');await p.waitForTimeout(300);
+  r.zahl2=await p.textContent('album-grossansicht .lb-zahl');r.text2=await p.textContent('album-grossansicht .lb-unterschrift');
+  r.bild2=await p.evaluate(()=>{const i=document.querySelector('album-grossansicht').shadowRoot.querySelector('.lb-mat img');return i.src===document.getElementById('voll-3').src&&i.naturalWidth===1000});
+  const [dl]=await Promise.all([p.waitForEvent('download'),p.click('album-grossansicht .speichern')]);
   r.speichern=dl.suggestedFilename();
-  await p.click('#lbZu');await p.waitForTimeout(200);
-  r.zu=await p.evaluate(()=>document.getElementById('lb').hidden);
+  await p.click('album-grossansicht .zu');await p.waitForTimeout(200);
+  r.zu=await p.evaluate(()=>!document.querySelector('album-grossansicht').hasAttribute('offen'));
   r.grossMitJs=await sichtbar(p);
   r.lazyMitJs=await p.evaluate(()=>[...document.querySelectorAll('.gross img')].filter(i=>i.complete&&i.naturalWidth>0).length);
   await p.goto('file://'+panoDatei+'#gross-3');await p.waitForTimeout(300);

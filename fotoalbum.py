@@ -44,7 +44,7 @@ try:
 except ModuleNotFoundError:
     HEIF_OK = False
 
-VERSION = "1.10"
+VERSION = "1.11"
 CONFIG_NAME = "album.toml"
 JPEG_EXT = {".jpg", ".jpeg"}
 HEIC_EXT = {".heic", ".heif"}
@@ -1278,6 +1278,8 @@ def cmd_build(args) -> None:
         gross.append((bk, e, alt, unterschrift, datum_text(e["datum"]) if zeige_datum else ""))
 
     gross_html = [gross_figur(bk, len(gross), e, alt, u, d) for bk, e, alt, u, d in gross]
+    if gross_html:                      # Großansicht mit JavaScript (GROSSANSICHT.md 9.2)
+        komponenten.append("grossansicht")
 
     kopf = f"<h1>{esc(titel)}</h1>"
     if untertitel:
@@ -1291,7 +1293,7 @@ def cmd_build(args) -> None:
              .replace("%%CSS%%", CSS.replace("%%FONT400%%", FONT_400).replace("%%FONT600%%", FONT_600)
                       .replace("%%DARK_AUTO%%", dark_css(":root:not([data-theme=light])"))
                       .replace("%%DARK_SET%%", dark_css(":root[data-theme=dark]")))
-             .replace("%%JS%%", JS + komponenten_js(komponenten, RUMPF_BRAUCHT) + UEBERGABE_JS)
+             .replace("%%JS%%", JS + komponenten_js(komponenten) + UEBERGABE_JS)
              .replace("%%WIDGETDATEN%%", widget_daten_json(widget_daten))
              .replace("%%TITEL%%", esc(titel))
              .replace("%%KOPF%%", kopf)
@@ -1367,23 +1369,17 @@ def widget_daten_json(widget_daten: dict) -> str:
 
 
 # Gemeinsame Hilfen aus widgets/gemeinsam/, die eine Component außer einbettung.js braucht
-KOMPONENTEN_BRAUCHEN = {"karte": ["format", "zeichnen"],
+KOMPONENTEN_BRAUCHEN = {"grossansicht": ["format", "knoepfe", "zeichnen"],
+                        "karte": ["format", "zeichnen"],
                         "stationen": ["symbole", "zeichnen", "zeitleiste"],
                         "wanderung": ["format", "symbole", "zeichnen", "zeitleiste"]}
 
 
-# Gemeinsame Hilfen, die das alte Großansicht-Skript in JS braucht (Übergang bis C, RASTER.md 9)
-RUMPF_BRAUCHT = ["format"]
-
-
-def komponenten_js(namen: list[str], rumpf: list[str] = ()) -> str:
-    """Liest die benutzten Web Components aus widgets/ (plus gemeinsame Hilfen) für die Einbettung.
-
-    rumpf: gemeinsame Hilfen, die zusätzlich der Rumpf braucht.
-    """
+def komponenten_js(namen: list[str]) -> str:
+    """Liest die benutzten Web Components aus widgets/ (plus gemeinsame Hilfen) für die Einbettung."""
     if not namen:
         return ""
-    gemeinsam = ["einbettung"] + sorted({g for n in namen for g in KOMPONENTEN_BRAUCHEN.get(n, [])} | set(rumpf))
+    gemeinsam = ["einbettung"] + sorted({g for n in namen for g in KOMPONENTEN_BRAUCHEN.get(n, [])})
     dateien = [WIDGETS / "gemeinsam" / f"{g}.js" for g in gemeinsam] + [WIDGETS / n / f"{n}.js" for n in namen]
     teile = []
     for d in dateien:
@@ -1471,30 +1467,7 @@ figcaption,footer{font-size:13px}
 .ohne-js span{font-size:13px;padding:6px 14px}
 .pano-mat{padding:12px}
 }
-.lb{position:fixed;inset:0;z-index:10;background:var(--lb-bg);display:grid;grid-template-columns:48px minmax(0,1fr) 48px;grid-template-rows:auto minmax(0,1fr) auto;
-grid-template-areas:"top top top" "prev stage next" "cap cap cap";gap:12px 24px;padding:20px 28px 28px;--pad:28px}
-.lb[hidden]{display:none}
-.lb-top{grid-area:top;display:flex;justify-content:space-between;align-items:center;gap:16px}
-.lb-zahl{font-size:15px;color:var(--lb-muted)}
-.lb-aktionen{display:flex;align-items:center;gap:8px}
-.lb .rund{border-color:var(--lb-muted)}
-.speichern{height:44px;padding:0 18px;display:flex;align-items:center;gap:8px;background:var(--btn-bg);color:var(--btn-fg);border:none;border-radius:999px;font-size:15px}
 .nav{width:48px;height:48px;align-self:center;display:flex;align-items:center;justify-content:center;background:var(--nav-bg);box-shadow:var(--nav-shadow);border:none;border-radius:999px;padding:0}
-.nav[disabled]{opacity:.35;cursor:default}
-.zurueck{grid-area:prev}
-.weiter{grid-area:next}
-.lb-buehne{grid-area:stage;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;touch-action:pan-y pinch-zoom}
-.lb-mat{background:var(--mat);box-shadow:var(--mat-shadow),0 16px 48px rgba(0,0,0,.14);padding:var(--pad);line-height:0}
-.lb-mat img{display:block;background:rgba(127,127,127,.18)}
-.lb-text{grid-area:cap;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;min-height:46px;justify-content:center}
-.lb-unterschrift{font-size:18px;text-wrap:balance;overflow-wrap:anywhere}
-.lb-datum{font-size:14px;color:var(--lb-muted)}
-@media (max-width:700px){
-.lb{grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"top top" "stage stage" "cap cap" "prev next";gap:14px;padding:16px;--pad:14px}
-.zurueck{justify-self:start}
-.weiter{justify-self:end}
-.lb-unterschrift{font-size:17px}
-}
 .gross{display:none}
 html:not(.js) .gross:target{position:fixed;inset:0;z-index:10;background:var(--lb-bg);display:grid;grid-template-columns:48px minmax(0,1fr) 48px;grid-template-rows:auto minmax(0,1fr) auto;
 grid-template-areas:"top top top" "prev stage next" "cap cap cap";gap:12px 24px;padding:20px 28px 28px}
@@ -1522,7 +1495,6 @@ ICON = ('<svg aria-hidden="true" class="%s" width="%d" height="%d" viewBox="0 0 
         'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">%s</svg>')
 I_MOON = ICON % ("i-moon", 18, 18, '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>')
 I_SUN = ICON % ("i-sun", 18, 18, '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>')
-I_SAVE = ICON % ("", 18, 18, '<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>')
 I_X = ICON % ("", 18, 18, '<path d="M6 6l12 12M18 6L6 18"/>')
 I_PREV = ICON % ("", 20, 20, '<path d="M15 5l-7 7 7 7"/>')
 I_NEXT = ICON % ("", 20, 20, '<path d="M9 5l7 7-7 7"/>')
@@ -1552,22 +1524,8 @@ TEMPLATE = f"""<!DOCTYPE html>
 <footer>%%ANZAHL%%</footer>
 </div>
 </div>
-<album-grossansicht>
+<album-grossansicht thema>
 %%GROSS%%</album-grossansicht>
-<div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="Großansicht">
-<div class="lb-top">
-<span class="lb-zahl" id="lbZahl"></span>
-<div class="lb-aktionen">
-{THEMA_BTN}
-<button type="button" class="speichern" id="lbSpeichern">{I_SAVE}<span>Speichern</span></button>
-<button type="button" class="rund" id="lbZu" aria-label="Schließen">{I_X}</button>
-</div>
-</div>
-<button type="button" class="nav zurueck" id="lbZurueck" aria-label="Vorheriges Bild">{I_PREV}</button>
-<div class="lb-buehne" id="lbBuehne"><div class="lb-mat"><img id="lbBild" alt=""></div></div>
-<button type="button" class="nav weiter" id="lbWeiter" aria-label="Nächstes Bild">{I_NEXT}</button>
-<div class="lb-text"><span class="lb-unterschrift" id="lbUnterschrift"></span><span class="lb-datum" id="lbDatum"></span></div>
-</div>
 %%DATEN%%
 %%WIDGETDATEN%%
 <script>%%JS%%</script>
@@ -1579,116 +1537,18 @@ JS = r"""
 (function(){
 "use strict";
 var root=document.documentElement,KEY="fotoalbum-theme";
-function $(id){return document.getElementById(id)}
 
 /* ── Hell/Dunkel: folgt dem System, bis man umschaltet; die Wahl gilt für alle Alben derselben Herkunft ── */
 function istDunkel(){var t=root.getAttribute("data-theme");if(t)return t==="dark";return !!(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches)}
-[].forEach.call(document.querySelectorAll(".thema"),function(b){b.addEventListener("click",function(){
+function umschalten(){
   var neu=istDunkel()?"light":"dark";root.setAttribute("data-theme",neu);
   try{localStorage.setItem(KEY,neu)}catch(e){}
-})});
+}
+[].forEach.call(document.querySelectorAll(".thema"),function(b){b.addEventListener("click",umschalten)});
+/* Der Knopf der Großansicht meldet sich per Ereignis (GRUNDANSICHT 7.2) */
+document.addEventListener("album-thema",umschalten);
 window.addEventListener("storage",function(e){if(e.key===KEY&&(e.newValue==="dark"||e.newValue==="light"))root.setAttribute("data-theme",e.newValue)});
 
-/* ── Großansicht (bis zur Component <album-grossansicht>, RASTER.md 9) ──
-   öffnet sich auf das Ereignis "album-grossansicht" (GRUNDANSICHT 7.1), z. B. vom Raster */
-var lb=$("lb"),bild=$("lbBild"),buehne=$("lbBuehne");
-var liste=[],akt=-1,ausloeser=null,urls={},reihenfolge=[],imVerlauf=false;
-
-function url(id){try{return id&&window.AlbumEinbettung?AlbumEinbettung.bildUrl(id):null}catch(e){return null}}
-/* Sofortbild: bei einem <img> mit srcset der größte Eintrag (die 1280er), nicht das gerade gezeigte */
-function vorschauUrl(id){
-  var el=id&&document.getElementById(id),s=el&&el.tagName==="IMG"&&el.getAttribute("srcset");
-  if(s){
-    var t=s.trim().split(/\s+/),best=null,bw=-1;
-    for(var k=0;k<t.length;k+=2){var w=parseFloat(t[k+1])||0;if(w>bw){bw=w;best=t[k]}}
-    if(best)return best;
-  }
-  return url(id);
-}
-/* Speichern: Data-URL als Blob-URL (große Data-URLs als Download sind in manchen Browsern begrenzt) */
-function speicherUrl(id){
-  if(urls[id])return urls[id];
-  var u=url(id);if(!u||u.slice(0,5)!=="data:")return u;
-  var i=u.indexOf(","),bin=atob(u.slice(i+1)),n=bin.length,a=new Uint8Array(n);
-  for(var k=0;k<n;k++)a[k]=bin.charCodeAt(k);
-  urls[id]=URL.createObjectURL(new Blob([a],{type:u.slice(5,i).split(";")[0]||"image/jpeg"}));
-  reihenfolge.push(id);
-  while(reihenfolge.length>4){var alt=reihenfolge.shift();URL.revokeObjectURL(urls[alt]);delete urls[alt]}
-  return urls[id];
-}
-function einpassen(){
-  if(akt<0)return;
-  var b=liste[akt],w=b.breite,h=b.hoehe;
-  if(!(w>0&&h>0)){w=bild.naturalWidth;h=bild.naturalHeight}
-  if(!(w>0&&h>0))return;
-  var pad=parseFloat(getComputedStyle(lb).getPropertyValue("--pad"))||0,r=buehne.getBoundingClientRect();
-  var s=Math.min((r.width-2*pad)/w,(r.height-2*pad)/h,1);if(!(s>0))s=.01;
-  bild.style.width=Math.round(w*s)+"px";bild.style.height=Math.round(h*s)+"px";
-}
-bild.addEventListener("load",function(){if(akt>=0&&!(liste[akt].breite>0))einpassen()});
-function zeige(i){
-  if(i<0||i>=liste.length)return;
-  akt=i;var b=liste[i],v=vorschauUrl(b.vorschau);
-  bild.style.width=bild.style.height="";
-  if(v)bild.src=v;else bild.removeAttribute("src");
-  bild.alt=b.unterschrift||"Foto "+(i+1);
-  $("lbZahl").textContent=(i+1)+" / "+liste.length;
-  $("lbUnterschrift").textContent=b.unterschrift||"";
-  $("lbDatum").textContent=b.datum&&window.AlbumFormat?AlbumFormat.datum(b.datum):"";
-  $("lbZurueck").disabled=i===0;$("lbWeiter").disabled=i===liste.length-1;
-  einpassen();
-  /* großes Bild erst nach dem Sofortbild holen */
-  setTimeout(function(){if(akt!==i)return;var u=url(b.bild);if(!u)return;var p=new Image();p.onload=function(){if(akt===i){bild.src=u;einpassen()}};p.src=u},30);
-}
-function auf(i,von){
-  ausloeser=von||null;lb.hidden=false;root.style.overflow="hidden";zeige(i);$("lbZu").focus();
-  try{history.pushState({fotoalbum:1},"");imVerlauf=true}catch(e){imVerlauf=false}
-}
-function zu(ausVerlauf){
-  if(lb.hidden)return;
-  lb.hidden=true;root.style.overflow="";akt=-1;bild.removeAttribute("src");
-  if(ausloeser&&ausloeser.focus)ausloeser.focus();
-  if(imVerlauf&&!ausVerlauf){imVerlauf=false;try{history.back()}catch(e){}}
-  imVerlauf=false;
-}
-window.addEventListener("popstate",function(){zu(true)});
-
-document.addEventListener("album-grossansicht",function(e){
-  var d=e.detail;if(!d||!d.bilder||!d.bilder.length)return;
-  liste=d.bilder;var start=Math.max(0,Math.min(d.start|0,liste.length-1));
-  if(lb.hidden)auf(start,e.composedPath?e.composedPath()[0]:e.target);else zeige(start);
-});
-$("lbZu").addEventListener("click",function(){zu(false)});
-$("lbZurueck").addEventListener("click",function(){zeige(akt-1)});
-$("lbWeiter").addEventListener("click",function(){zeige(akt+1)});
-buehne.addEventListener("click",function(e){if(e.target===buehne)zu(false)});
-$("lbSpeichern").addEventListener("click",function(){
-  if(akt<0)return;
-  try{var b=liste[akt],a=document.createElement("a");a.href=speicherUrl(b.bild);a.download=b.name||"foto.jpg";document.body.appendChild(a);a.click();a.remove()}catch(e){}
-});
-document.addEventListener("keydown",function(e){
-  if(lb.hidden)return;
-  if(e.key==="Escape"){e.preventDefault();zu(false)}
-  else if(e.key==="ArrowLeft")zeige(akt-1);
-  else if(e.key==="ArrowRight")zeige(akt+1);
-  else if(e.key==="Tab"){
-    var fok=[].filter.call(lb.querySelectorAll("button"),function(b){return !b.disabled&&b.offsetParent!==null});
-    if(!fok.length)return;var erst=fok[0],letzt=fok[fok.length-1];
-    if(e.shiftKey&&document.activeElement===erst){e.preventDefault();letzt.focus()}
-    else if(!e.shiftKey&&document.activeElement===letzt){e.preventDefault();erst.focus()}
-    else if(!lb.contains(document.activeElement)){e.preventDefault();erst.focus()}
-  }
-});
-/* Wischen zum Blättern (nicht, solange gezoomt ist) */
-var tx=0,ty=0,einFinger=false;
-buehne.addEventListener("touchstart",function(e){einFinger=e.touches.length===1;if(einFinger){tx=e.touches[0].clientX;ty=e.touches[0].clientY}},{passive:true});
-buehne.addEventListener("touchend",function(e){
-  if(!einFinger||e.changedTouches.length!==1)return;
-  if(window.visualViewport&&visualViewport.scale>1.01)return;
-  var dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;
-  if(Math.abs(dx)>50&&Math.abs(dx)>1.5*Math.abs(dy))zeige(dx<0?akt+1:akt-1);
-},{passive:true});
-window.addEventListener("resize",einpassen);
 })();
 """
 

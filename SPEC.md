@@ -1,7 +1,7 @@
 # SPEC – fotoalbum.py
 
 Verbindliche Beschreibung dessen, was das Tool tut und tun soll. Abschnitte 1–7 beschreiben den umgesetzten
-Stand (Version `1.10`), Abschnitt 8 die bekannten Lücken, Abschnitt 9 das Geplante mit offenen Entscheidungen.
+Stand (Version `1.11`), Abschnitt 8 die bekannten Lücken, Abschnitt 9 das Geplante mit offenen Entscheidungen.
 
 ## 1. Ziel und Grundsätze
 
@@ -14,7 +14,8 @@ Stand (Version `1.10`), Abschnitt 8 die bekannten Lücken, Abschnitt 9 das Gepla
   *Entfällt mit der Umstellung auf Web Components* (Entscheidung des Nutzers); an ihre Stelle tritt G2′,
   siehe [ARCHITEKTUR.md](ARCHITEKTUR.md). Bis dahin gilt G2 für den umgesetzten Stand. Die Stationen sind
   seit Version 1.8, die Karte seit Version 1.9 eine Web Component; beide folgen schon G2′ (6.4, 6.6). Seit
-  Version 1.10 gibt es ohne JavaScript auch eine einfache Großansicht (6.3); damit ist G2′ vollständig.
+  Version 1.10 gibt es ohne JavaScript auch eine einfache Großansicht (6.3); damit ist G2′ vollständig. Seit
+  Version 1.11 ist auch die Großansicht mit JavaScript eine Web Component.
 - **G3 – Keine Foto-Metadaten in der Ausgabe:** EXIF (inkl. GPS) wird nicht übernommen. Ausnahme sind die
   bewusst konfigurierten Wegpunkte.
 - **G4 – Konfiguration von Hand editierbar:** TOML mit deutschen Schlüsseln und erklärenden Kommentaren.
@@ -109,6 +110,9 @@ Fehler enden mit `Fehler: …` und Exit-Code ≠ 0. Meldungen sind deutsch.
 
 ### 6.3 Großansicht
 
+- Seit Version 1.11 die Web Component `<album-grossansicht>`, vollständig beschrieben in
+  [GROSSANSICHT.md](GROSSANSICHT.md). Ihr Hell/Dunkel-Knopf meldet sich per Ereignis `album-thema`; der Rumpf
+  schaltet dann um (GRUNDANSICHT 7.2).
 - Öffnet per Klick/Enter auf ein Passepartout: Das Raster (`<album-raster>`, [RASTER.md](RASTER.md)) löst das
   Ereignis `album-grossansicht` aus, die Großansicht hört darauf (GRUNDANSICHT 7.1). Zeigt sofort die 1280er
   Vorschau, dann das große Bild, beide per `AlbumEinbettung.bildUrl`.
@@ -217,6 +221,10 @@ Software-Rendering). **Nicht** geprüft:
   Desktop- und Handybreite, hell und dunkel, mit und ohne JavaScript; Raster und Großansicht mit JavaScript
   pixelgleich mit Version 1.9. Nicht geprüft: Safari, Firefox, echte Geräte, Speicherbedarf mit vielen großen
   Bildern ohne JavaScript (RASTER.md 14)
+- Großansicht als Web Component im Album (Version 1.11): nur in Chrome (Playwright) geprüft; geöffnete
+  Großansicht pixelgleich mit Version 1.10 (Desktop, Handy, hell, dunkel; erstes, hochkantes und letztes Foto),
+  Hell/Dunkel-Knopf über `album-thema`. Nicht geprüft: Safari, Firefox, echte Geräte, Speichern am iPhone
+  (GROSSANSICHT.md 12)
 
 ## 9. Geplant
 

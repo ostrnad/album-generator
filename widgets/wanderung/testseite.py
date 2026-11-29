@@ -8,8 +8,8 @@ auf wie später der Bau und schreibt die Testseite samt Fallseiten nach <ausgabe
 lokaler Kachelserver mit erfundener Landschaft; es geht nichts ins Internet. Die Wanderung ist noch nicht an die
 album.toml angeschlossen; deshalb gibt es kein Beispielalbum.
 
-Die Großansicht ist noch keine Component. Ein kleiner Ersatz auf den Fallseiten hört auf das Ereignis
-"album-grossansicht" und zeigt das Foto.
+Fotos der Tour öffnen die Großansicht <album-grossansicht> (GROSSANSICHT.md) über das Ereignis
+"album-grossansicht"; die großen Bilder stehen wie Fotos außerhalb der Galerie in <script>-Blöcken.
 """
 from __future__ import annotations
 
@@ -64,26 +64,6 @@ class Kachelserver:
         self.server.shutdown()
 
 
-# Ersatz für die Großansicht: hört auf "album-grossansicht" und zeigt das Bild mit Blättern und Schließen
-GROSSANSICHT_JS = r"""
-<script>
-(function(){
-var box=document.createElement("div"),liste=[],n=0;
-box.style.cssText="position:fixed;inset:0;z-index:50;background:var(--lb-bg);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px";
-box.innerHTML='<img style="max-width:100%;max-height:78vh;background:var(--mat);padding:14px;box-shadow:var(--mat-shadow)"><div class="u" style="color:var(--lb-muted)"></div>'+
-  '<div style="display:flex;gap:12px"><button class="nav" data-r="-1" aria-label="Zurück">‹</button><button class="nav zu" aria-label="Schließen">×</button><button class="nav" data-r="1" aria-label="Weiter">›</button></div>'+
-  '<div style="font-size:13px;color:var(--lb-muted)">Ersatz für die Großansicht (Testseite)</div>';
-document.body.appendChild(box);
-function zeig(){var b=liste[n];box.querySelector("img").src=AlbumEinbettung.bildUrl(b.bild)||"";
-  box.querySelector(".u").textContent=(n+1)+" / "+liste.length+(b.unterschrift?" · "+b.unterschrift:"");box.style.display="flex"}
-box.addEventListener("click",function(e){var t=e.target.closest("button");if(!t)return;
-  if(t.classList.contains("zu")){box.style.display="none";return}
-  n=(n+(+t.getAttribute("data-r"))+liste.length)%liste.length;zeig()});
-document.addEventListener("album-grossansicht",function(e){liste=e.detail.bilder;n=e.detail.start;zeig()});
-})();
-</script>"""
-
-
 def gipfel(pfad: Path, versatz: float = 0.0002) -> tuple[float, float]:
     """Koordinate nahe dem höchsten Punkt einer GPX-Datei (etwa 20 m daneben), für einen Halt mit lat/lon."""
     g = fa.gpx_lesen(pfad)
@@ -103,7 +83,7 @@ def faelle(ordner: Path, kacheln: str) -> list[dict]:
         b = fa.bild_verarbeiten(erzeugen.foto(ordner, i), dict(fa.DEFAULTS))
         fotos[f"foto-{i}.jpg"] = {"vorschau": f"wfoto-{i}", "gross": f"wgross-{i}", "breite": b["w"], "hoehe": b["h"],
                                   "unterschrift": u}
-        bloecke += [fa.eingebettet(f"wfoto-{i}", b["klein"]), fa.eingebettet(f"wgross-{i}", b["gross"])]
+        bloecke += [fa.eingebettet(f"wfoto-{i}", b["klein"]), fa.eingebettet(f"wgross-{i}", b["voll"])]
 
     def foto(nr, km, etappe=None, **extra):
         f = {"bild": f"foto-{nr}.jpg", "km": km, **extra}
@@ -163,7 +143,7 @@ def faelle(ordner: Path, kacheln: str) -> list[dict]:
             "beschreibung": beschreibung + (f" – Aufbereitung: {meldungen}" if meldungen else ""),
             "inhalt": '<section style="grid-column:1/-1"><album-wanderung data-daten="wanderung-1"></album-wanderung></section>',
             "widget_daten": {"wanderung-1": daten},
-            "bloecke": bloecke + [fa.eingebettet(k, b64) for k, b64 in kachelbloecke] + [GROSSANSICHT_JS],
+            "bloecke": bloecke + [fa.eingebettet(k, b64) for k, b64 in kachelbloecke] + ["<album-grossansicht></album-grossansicht>"],
         })
     return ergebnis
 
@@ -179,8 +159,8 @@ def main() -> None:
         "Wanderungen aus synthetischen GPX-Dateien und der echten Bergfex-Tour, auf erfundenen Kartenkacheln "
         "(Höhenstufen mit Höhenlinien, Aufschrift z/x/y). Versetzte Kacheln oder eine falsch liegende Route fallen "
         "an den Höhenlinien auf. Ohne JavaScript zeigt das Widget nichts (G2′). "
-        "Die Großansicht ist ein einfacher Ersatz der Testseite.",
-        alle, ["wanderung"])
+        "Fotos öffnen die Großansicht <album-grossansicht>.",
+        alle, ["wanderung", "grossansicht"])
     print(f"Testseite: {index}")
 
 
