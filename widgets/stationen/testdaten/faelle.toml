@@ -1,6 +1,6 @@
 # Testfälle der Stationen (STATIONEN.md 15). Synthetisch; die Testseite und das Prüfskript lesen diese Datei.
 # Jeder [[fall]] enthält [[fall.station]]-Blöcke genau wie [[station]] in der album.toml und läuft durch
-# fotoalbum.stationen_daten. Mit json = true werden die Stationen ungeprüft als JSON übergeben (fremde Seite).
+# fotoalbum.stationen_daten. Mit abschnitt = true steht das Widget in <album-abschnitt>. Mit json = true werden die Stationen ungeprüft als JSON übergeben (fremde Seite).
 
 [[fall]]
 name = "beispiel"
@@ -135,3 +135,22 @@ json = true
   [[fall.station]]
   name = "Ohne Symbol"
   text = "Kein Feld symbol im JSON"
+
+[[fall]]
+name = "im-abschnitt"
+beschreibung = "In <album-abschnitt>: am Desktop offen, am Handy zu; Klick klappt um"
+abschnitt = true
+
+  [[fall.station]]
+  name = "Ferienwohnung"
+  text = "Dorfstraße 1 in Musterdorf"
+  symbol = "haus"
+
+  [[fall.station]]
+  name = "Tag 1"
+  text = "Wanderung zum See"
+
+  [[fall.station]]
+  name = "Tag 2"
+  text = "Ruhetag am Strand"
+  symbol = "tasse"

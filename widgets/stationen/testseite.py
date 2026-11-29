@@ -17,7 +17,7 @@ sys.path.insert(0, str(HIER.parent / "gemeinsam"))
 import testseite as ts  # noqa: E402
 
 fa = ts.fa
-KOMPONENTEN = ["stationen"]
+KOMPONENTEN = ["abschnitt", "stationen"]
 
 
 def faelle_lesen() -> list[dict]:
@@ -35,7 +35,10 @@ def daten(fall: dict) -> dict:
 def faelle() -> list[dict]:
     ergebnis = []
     for f in faelle_lesen():
-        inhalt = '<div style="grid-column:1/-1"><album-stationen data-daten="stationen"></album-stationen></div>'
+        inhalt = '<album-stationen data-daten="stationen"></album-stationen>'
+        if f.get("abschnitt"):
+            inhalt = f'<album-abschnitt titel="Stationen">{inhalt}</album-abschnitt>'
+        inhalt = f'<div style="grid-column:1/-1">{inhalt}</div>'
         ergebnis.append({"name": f["name"], "beschreibung": f["beschreibung"], "inhalt": inhalt,
                          "widget_daten": {"stationen": daten(f)}, "bloecke": []})
     return ergebnis
