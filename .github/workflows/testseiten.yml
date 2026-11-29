@@ -48,3 +48,7 @@ jobs:
       - name: Wanderung prüfen
         if: github.event_name == 'push'
         run: python widgets/wanderung/pruefen.py --ohne-browser
+
+      - name: Stationen prüfen
+        if: github.event_name == 'push'
+        run: python widgets/stationen/pruefen.py --ohne-browser
