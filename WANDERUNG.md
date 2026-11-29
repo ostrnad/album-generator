@@ -1,9 +1,9 @@
 # WANDERUNG – Das Wanderungs-Widget
 
-**Stand: Widget umgesetzt, noch nicht an die `album.toml` angeschlossen (Version 1.7).** Die Web Component
-`<album-wanderung>` liegt in `widgets/wanderung/`, die Aufbereitung in `fotoalbum.py` (`wanderung_daten` und
-Hilfsfunktionen). Zu sehen ist sie bisher nur auf ihrer Testseite (Abschnitt 16). Was für den Anschluss an die
-`album.toml` fehlt, steht in Abschnitt 15.6.
+**Stand: umgesetzt und an die `album.toml` angeschlossen (Widget seit Version 1.7, im Album seit 1.12).** Die
+Web Component `<album-wanderung>` liegt in `widgets/wanderung/`, die Aufbereitung in `fotoalbum.py`
+(`wanderung_daten` und Hilfsfunktionen), der Vorschlag in `init` in `wanderungen_vorschlagen`. Wie der Anschluss
+umgesetzt ist, steht in Abschnitt 15.6.
 
 Dieses Dokument beschreibt, was das Widget tut und wie es aussieht. Es baut auf dem Grunddesign in
 [DESIGN.md](DESIGN.md) auf, auf den Grundsätzen G1–G6 in [SPEC.md](SPEC.md) und auf der Architektur aus
@@ -454,8 +454,10 @@ Diese Halte entstehen von selbst aus `von` und `bis`:
 ### 13.1 Ohne JavaScript
 
 Ohne JavaScript ist von der Wanderung nichts zu sehen (G2′, ARCHITEKTUR.md 4). Das Element `<album-wanderung>`
-hat keinen Inhalt und nimmt keinen Platz ein. Ob der Abschnittskopf im Album dann ebenfalls entfällt, wird mit
-dem Anschluss entschieden (15.6); der Hinweis auf fehlendes JavaScript (ARCHITEKTUR.md 3.2) erscheint.
+hat keinen Inhalt und nimmt keinen Platz ein. Im Album entfällt auch der Abschnittskopf (die Pille), wie bei
+Stationen und Karte: Das CSS des Rumpfs blendet `<album-abschnitt>` ohne JavaScript aus (festgelegt mit dem
+Anschluss, 15.6). Der Hinweis auf fehlendes JavaScript (ARCHITEKTUR.md 3.2) nennt „die Wanderung" bzw. „die
+Wanderungen".
 
 ### 13.2 Hell und Dunkel
 
@@ -529,19 +531,22 @@ SPEC 9.2 („Route aus GPX-Datei") ist mit der Umsetzung dieses Widgets erledigt
 ### 15.1 Aufbereitung in `fotoalbum.py`
 
 Abschnitt „Wanderung" vor `cmd_build`. Einstieg ist `wanderung_daten(w, basis, fotos, kachel_nr,
-zwischenspeicher)`:
+zwischenspeicher)`, aufgerufen von `cmd_build` (15.6) und der Testseite:
 
 - `w` ist ein `[[wanderung]]`-Block, wie `tomllib` ihn liefert; geprüft wird nach 3.2.
 - `fotos` bildet jeden `datei`-Wert aus `[[bild]]` auf `vorschau` und `gross` (ids der eingebetteten Bilder),
-  `breite`, `hoehe`, `unterschrift` und `panorama` ab. Die Bilder bettet der Aufrufer ein.
+  `breite`, `hoehe`, `unterschrift` und `panorama` ab, freiwillig auf `datum` (ISO-Text) und `name` (Dateiname für
+  „Speichern"). Die Bilder bettet der Aufrufer ein.
 - Rückgabe: der Ausschnitt für den JSON-Block (15.2) und die Kacheln als Liste `(id, Base64)` für
   `<script>`-Blöcke. Die ids heißen `kachel-N`, ab `kachel_nr`.
 - `zwischenspeicher=False` lädt Kacheln ohne den Zwischenspeicher (Testseite mit lokalem Kachelserver).
 
 Hilfsfunktionen: `gpx_lesen` (4.1), `etappe_aufbereiten` (4.2, 4.3), `steigungen`, `naechster_routenpunkt` (3.1),
-`wanderung_zoom`, `route_kacheln`, `kacheln_jpeg` (4.5). Konstanten: `WANDERUNG_DEFAULTS`, `HALT_ABSTAND_M`,
+`wanderung_zoom`, `route_kacheln`, `wanderung_ansichten` (Ansichten, Zoomstufen und benötigte Kacheln; auch für die
+Schätzung in `init`), `kacheln_jpeg` (4.5). Konstanten: `WANDERUNG_DEFAULTS`, `HALT_ABSTAND_M`,
 `ROUTE_PUNKTE`, `ROUTE_MIN_ABSTAND_M`, `STEIGUNG_FENSTER_M`, `KM_TOLERANZ_M`,
-`WANDERUNG_MAX_ZOOM`, `WANDERUNG_WELT_Z`, `WANDERUNG_KARTE`, `WANDERUNG_KARTE_RAND`.
+`WANDERUNG_MAX_ZOOM`, `WANDERUNG_WELT_Z`, `WANDERUNG_KARTE`, `WANDERUNG_KARTE_RAND`; für `init` `FOTO_ABSTAND_M`,
+`ETAPPEN_ABSTAND_M` und `KACHEL_SCHAETZUNG_BYTES`.
 
 ### 15.2 Datenformat
 
@@ -554,8 +559,8 @@ als ISO-Text; Koordinaten der Route als Web-Mercator-Pixel bei Zoomstufe `welt_z
  "etappen": [{"titel": "Tag 1", "datum": "2026-08-04", "von": "Parkplatz", "bis": "Berghütte", "laenge": 7497,
               "kennzahlen": {…}, "x": […], "y": […], "m": […], "h": […], "s": […], "luecken": [314]}],
  "eintraege": [{"art": "halt", "etappe": 0, "m": 0, "titel": "Parkplatz", "symbol": "start"},
-               {"art": "foto", "etappe": 0, "m": 900, "vorschau": "wfoto-1", "gross": "wgross-1",
-                "breite": 1200, "hoehe": 800, "unterschrift": "…"}],
+               {"art": "foto", "etappe": 0, "m": 900, "vorschau": "vorschau-1", "gross": "voll-1",
+                "breite": 1200, "hoehe": 800, "unterschrift": "…", "datum": "2026-08-04", "name": "IMG_1234.jpg"}],
  "ansichten": [{"etappen": [0, 1, 2], "stufen": {"desktop": [12, 14, 15], "handy": [10, 12, 13]}}, …],
  "kacheln": [[14, 8723, 5712, "kachel-1"], …]}
 ```
@@ -565,7 +570,8 @@ als ISO-Text; Koordinaten der Route als Web-Mercator-Pixel bei Zoomstufe `welt_z
   Prozent. `h` und `s` fehlen, wenn die GPX-Datei keine Höhen hat. `luecken`: Indizes, an denen ein neues Stück
   beginnt (4.1).
 - `eintraege`: nach Etappe und Meter sortiert. `etappe` zählt ab 0. Start, Übernachtung und Ziel (11.4) sind
-  gewöhnliche Halte.
+  gewöhnliche Halte. `datum` und `name` an Fotos sind freiwillig (seit Version 1.12); das Album setzt sie wie im
+  Raster (`datum` nur mit `bilddatum_anzeigen`).
 - `ansichten`: bei mehrtägigen Touren zuerst „Gesamt", dann je Tag. `stufen` sind die absoluten Zoomstufen je
   Gerät (7.1).
 - `kacheln`: `[z, x, y, id]`.
@@ -583,7 +589,7 @@ als ISO-Text; Koordinaten der Route als Web-Mercator-Pixel bei Zoomstufe `welt_z
 | Bilddaten | `vorschau`, `gross` und die Kacheln sind `id`s von `<script>`- oder `<img>`-Elementen der Seite |
 | Farben | `--fg`, `--muted`, `--mat`, `--mat-shadow`, `--btn-bg`, `--btn-fg`, `--nav-bg`, `--nav-shadow`, `--linie`; `--karte-filter` dunkelt das Kartenbild ab (im Album dunkel gesetzt) |
 | Schrift | `--album-schrift`, Standard: die Schrift der Umgebung |
-| Ereignisse | `album-grossansicht` (`bubbles`, `composed`), `detail = {bilder: [{bild, vorschau, unterschrift, breite, hoehe}], start}`: alle Fotos der Tour in ihrer Reihenfolge, `start` ist das angeklickte |
+| Ereignisse | `album-grossansicht` (`bubbles`, `composed`), `detail = {bilder: [{bild, vorschau, unterschrift, datum, name, breite, hoehe}], start}`: alle Fotos der Tour in ihrer Reihenfolge, `start` ist das angeklickte; `datum` und `name` nur, wo bekannt |
 | Zustand | Attribut `aktiv`, sobald das Widget läuft |
 
 Das Passepartout (5) gehört zur Component (`:host`), damit sie auch auf fremden Seiten wie im Album aussieht.
@@ -622,17 +628,32 @@ Das Passepartout (5) gehört zur Component (`:host`), damit sie auch auf fremden
 - Nicht geprüft: echte Handys, Safari, Firefox, echte OpenStreetMap-Kacheln, sehr lange Touren (Anzahl der
   Kacheln, Dateigröße).
 
-### 15.6 Für den Anschluss an die `album.toml`
+### 15.6 Anschluss an die `album.toml` (Version 1.12)
 
-- `cmd_build`: `[[wanderung]]` lesen, `wanderung_daten` je Wanderung aufrufen, Kacheln als `<script>`-Blöcke
-  streamen, Element im Abschnitt zwischen Karte und Fotoraster einfügen (5), einklappbar mit Pille; dafür gibt
-  es `<album-abschnitt>` (STATIONEN.md 7).
-- Fotos der Tour: Vorschauen aus dem Raster wiederverwenden, eigene Blöcke nur für Fotos außerhalb von
-  `[galerie]` (12). Die Großansicht hört schon auf `album-grossansicht` (Version 1.11); `gross` muss dann die `id`
-  des großen Bildes `voll-k` sein (GRUNDANSICHT 4).
-- `cmd_init`: GPX-Dateien zusammenfassen (3.4), Blöcke und Kachel-Schätzung schreiben (3.3); dafür kommen die
-  Konstanten `FOTO_ABSTAND_M` und `ETAPPEN_ABSTAND_M` dazu.
-- README.md und SPEC.md um die Schlüssel ergänzen.
+- **Bau (`cmd_build`):** liest `[[wanderung]]` (eine einfache Tabelle `[wanderung]` ist ein Fehler) und ruft
+  `wanderung_daten` je Wanderung auf, **bevor** die Bilder verarbeitet werden, damit Fehler in der Konfiguration
+  sofort auffallen; Breite und Höhe der Fotos trägt der Bau danach ein. Die Kacheln stehen als `<script>`-Blöcke
+  `kachel-N` am Ende des `<body>`, fortlaufend über alle Wanderungen, und werden einzeln in die Datei geschrieben.
+- **Platz:** je Wanderung `<album-abschnitt titel="…"><album-wanderung data-daten="wanderung-n">` nach der Karte
+  (Platzhalter `%%WANDERUNGEN%%`), Schlüssel im JSON-Block `wanderung-1`, `wanderung-2`, … in der Reihenfolge der
+  `album.toml`. Ohne JavaScript entfällt auch die Pille (13.1).
+- **Fotos (12, GRUNDANSICHT 4):** Ein Foto der Galerie verweist auf `vorschau-k` (das `<img>` im Raster) und `voll-k`
+  (das große Bild der Großansicht ohne JavaScript). Fotos, die nur in einer Tour stehen, bekommen die Bildnummern
+  nach der Galerie, in Dateireihenfolge, und zwei `<script>`-Blöcke `vorschau-k` (1280er) und `voll-k`. Jedes Foto
+  wird einmal verarbeitet und eingebettet, auch wenn es in mehreren Wanderungen vorkommt. Der Hinweis auf nicht
+  eingebettete Bilder nennt nur noch Bilder, die weder in `[galerie]` noch in einer Wanderung stehen.
+- **`AlbumEinbettung.bildUrl`** liefert für ein `<img>` mit `srcset` die größte Quelle: Die Vorschauen im Raster
+  laden erst beim Scrollen (`loading="lazy"`) und haben vorher keine `currentSrc`; die Tour zeigt sie außerdem
+  größer als das Raster.
+- **Großansicht:** Das Ereignis aus der Tour trägt zusätzlich `datum` und `name` wie im Raster (GRUNDANSICHT 7.1).
+- **`init` (`wanderungen_vorschlagen`):** fasst die GPX-Dateien nach 3.4 zusammen, ordnet Fotos zu und schreibt
+  Blöcke, Kommentare und die Kachel-Schätzung nach 3.3. Die Einstellungen einer Wanderung stehen auskommentiert mit
+  ihrem Standard da. Eine GPX-Datei, die sich nicht lesen lässt oder keine Strecke hat, übergeht `init` mit Hinweis.
+  Ohne GPX-Dateien steht nur ein kurzer Kommentar in der Datei.
+- **Geprüft** in Chrome (Playwright) mit synthetischen Touren und Testfotos, lokalem Kachelserver: Desktop und
+  Handy, hell und dunkel, ohne JavaScript, Großansicht aus der Tour, Album ohne `[[wanderung]]` bis auf die
+  eingebetteten Skripte unverändert. Nicht geprüft: echte Touren und Handyfotos, echte OpenStreetMap-Kacheln,
+  lange Touren, Safari, Firefox, echte Geräte.
 
 ## 16. Prüfen
 
@@ -641,15 +662,23 @@ Zusätzlich zu den Prüfungen in AGENTS.md:
 - Prüfskript: `python widgets/wanderung/pruefen.py` (mit `--ohne-browser` nur der Python-Teil).
   - Python: Kennzahlen der Bergfex-Tour (4.3), GPX-Sonderfälle (4.1), Halt per `lat`/`lon`, alle Fehlerfälle
     aus 3.2 und eine Etappe ohne Strecke.
+  - `init` und Bau (15.6) gegen den lokalen Kachelserver: Zusammenfassen (Dreitagestour, Runde ohne Zeit, zwei
+    Rundtouren an aufeinanderfolgenden Tagen bleiben getrennt), Fotos bis 200 m, km, Datum aus einem Foto,
+    Kachel-Schätzung; im gebauten Album Platz des Abschnitts, `id`s der Tour-Fotos, Foto außerhalb von
+    `[galerie]` genau einmal eingebettet, Kacheln, Hinweis ohne JavaScript, mehrere Wanderungen, Album ohne
+    Wanderung, Fehler im Bau.
   - Browser (wenn `node` mit Playwright da ist, sonst übersprungen): Start in einem verborgenen Abschnitt,
     Etappe ohne Strecke, mehrere Mausrad-Ereignisse, Klick auf die Karte schließt das Foto-Fenster, Profil bei
-    einer Etappe ohne Höhen. Das sind Fälle, die früher Fehler hatten (Review von PR #5).
+    einer Etappe ohne Höhen. Das sind Fälle, die früher Fehler hatten (Review von PR #5). Im gebauten Album:
+    Vorschau aus dem Raster in der Tour, bevor das Rasterbild geladen ist; Großansicht aus der Tour mit Datum und
+    Name.
   - Endet mit Exit-Code 1, wenn eine Prüfung fehlschlägt. Nach jeder Änderung an Aufbereitung oder Widget
     laufen lassen.
   - Der Workflow „Testseiten" führt bei jedem Push `pruefen.py --ohne-browser` aus, nach dem Veröffentlichen
     der Testseiten. Den Browser-Teil gibt es dort nicht (kein Playwright auf dem Runner).
 - Testseite: `python widgets/wanderung/testseite.py <ordner>` oder auf GitHub Pages unter
-  `<branch>/wanderung/`. Testfälle:
+  `<branch>/wanderung/`, dazu ein Beispielalbum (mit `init` und `build` erzeugt, ein Foto nur in der Tour).
+  Testfälle:
 
   | Fall | prüft |
   |---|---|
@@ -665,7 +694,7 @@ Zusätzlich zu den Prüfungen in AGENTS.md:
   Zoomstufen hinweg; versetzte Kacheln oder eine falsch liegende Route fallen dort auf. Die Höhen der
   synthetischen GPX-Dateien stammen aus derselben Landschaft.
 - Testdaten: die echte Bergfex-GPX-Datei `widgets/wanderung/testdaten/Natz_-_Schabs_Apfelweg.gpx`; künstliche GPX-Dateien mit und ohne Höhe und Zeit, eine mit zwei Spuren (Meldung, nur die erste wird verwendet), eine mit zwei Stücken, eine nur mit `rte`.
-  Fotos mit GPS nahe der Route und weit weg (für `init`, noch nicht umgesetzt).
+  Fotos mit GPS nahe der Route und weit weg (`erzeugen.foto` mit `gps` und `zeit`, für `init`).
 - Kacheln von einem lokalen Testserver (per `kacheln` an der Wanderung), nicht von OpenStreetMap (Testseite).
 - Eintägig und mehrtägig, jeweils Desktop und Handy, hell und dunkel, und ohne JavaScript.
 - Regler, Blättern, Tag-Schalter, Zoom per Knopf, Mausrad und zwei Fingern, Foto-Fenster, Großansicht aus der
