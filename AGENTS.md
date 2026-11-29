@@ -37,7 +37,7 @@ Reihenfolge in der Datei (Zeilennummern verschieben sich, per `grep -n` suchen):
 | Kopf | Imports, `VERSION`, `DEFAULTS`, `KARTE_DEFAULTS`, Konstanten |
 | Hilfsfunktionen | `fehler`, `symbole` (liest `widgets/gemeinsam/symbole.js`), `exif_lesen`, `ist_panorama`, `pano_bildwinkel_exif`, `entfernung_km`, `als_datum`, `datum_text`, `zeitraum_text` |
 | Schritt 1 | `wanderungen_vorschlagen` (GPX zusammenfassen, Fotos zuordnen, Kacheln schätzen), `cmd_init` – schreibt die `album.toml` zeilenweise |
-| Schritt 2 | `jpeg_bytes`, `bild_verarbeiten`, `kachel_laden`, `karte_rendern`, `karte_daten`, `stationen_daten`, `galerie_lesen`; Wanderung: `WANDERUNG_DEFAULTS` und Konstanten, `gpx_lesen`, `etappe_aufbereiten`, `steigungen`, `naechster_routenpunkt`, `wanderung_zoom`, `route_kacheln`, `wanderung_ansichten`, `kacheln_jpeg`, `wanderung_daten`; dann `cmd_build` |
+| Schritt 2 | `jpeg_bytes`, `bild_verarbeiten`, `kachel_datei`, `kacheln_ankuendigen`, `kacheln_speicherfehler`, `kachel_laden`, `karte_rendern`, `karte_daten`, `stationen_daten`, `galerie_lesen`; Wanderung: `WANDERUNG_DEFAULTS` und Konstanten, `gpx_lesen`, `etappe_aufbereiten`, `steigungen`, `naechster_routenpunkt`, `wanderung_zoom`, `route_kacheln`, `wanderung_ansichten`, `kacheln_jpeg`, `wanderung_daten`; dann `cmd_build` |
 | Einbettung | `hinweis_ohne_js`, `gross_figur`, `eingebettet`, `panorama_figur`, `widget_daten_json`, `komponenten_js`, `UEBERGABE_JS` |
 | Vorlage | `DARK_VARS`, `dark_css`, `CSS`, Icons, `TEMPLATE`, `JS` |
 | Schrift | `FONT_400`, `FONT_600` (Base64, nicht lesen) |

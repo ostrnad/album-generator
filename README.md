@@ -5,7 +5,7 @@ CSS und JavaScript sind eingebettet; neben der HTML-Datei gibt es keine weiteren
 
 Ausgelegt auf etwa 30–40 Bilder pro Album, für Desktop und Handy, mit hellem und dunklem Design.
 
-Stand: Version `1.12`.
+Stand: Version `1.13`.
 
 ## Voraussetzungen
 
@@ -189,7 +189,12 @@ Einstellungen des Repositorys auf den Branch `gh-pages` (Ordner `/`) stehen.
 - **Gemerktes Design:** gilt für alle Alben derselben Herkunft (Domain). Bei lokal geöffneten Dateien hängt
   es vom Browser ab; im Zweifel folgt die Seite der Systemeinstellung.
 - **Route:** Die Wegpunkte werden per Luftlinie verbunden, nicht entlang von Straßen.
-- **Karte und Wanderungen:** Die Kacheln werden unter `~/.cache/fotoalbum/kacheln` zwischengespeichert.
+- **Karte und Wanderungen:** Die Kacheln werden unter `~/.cache/fotoalbum/kacheln` zwischengespeichert; ein
+  erneuter Bau lädt nur Kacheln, die dort noch fehlen (z. B. nach geänderten Wegpunkten, `zoom_stufen` oder
+  `kacheln`). Der Bau nennt, wie viele neu geladen werden und wie viele aus dem Zwischenspeicher kommen, etwa
+  `Karte: 35 Kacheln (Zoomstufe 13) aus dem Zwischenspeicher`. Erscheint eine Warnung, dass sich Kacheln nicht
+  ablegen lassen, fehlen Schreibrechte oder Platz in diesem Ordner; dann wird bei jedem Bau neu geladen. In
+  Umgebungen, die `~/.cache` nicht behalten (Container, CI), wird ebenfalls jedes Mal neu geladen.
 - **Wanderungen und Dateigröße:** Alle Kacheln einer Tour stecken in der Datei; `init` schätzt ihre Zahl, der Bau
   nennt sie genau. Weniger Kacheln: kleinere `zoom_stufen`, `grundkarte = false` oder eine niedrigere
   `kachel_qualitaet`. OpenStreetMap erlaubt kein massenhaftes Herunterladen; bei vielen oder langen Touren besser

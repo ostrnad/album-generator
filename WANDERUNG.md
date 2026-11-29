@@ -289,7 +289,7 @@ Strecke Bergfex 8051 m, eigene Berechnung 8042 m; höchster Punkt 901 m bzw. 901
 - Zwischenspeicher und Abruf wie bei der Karte (SPEC 6.6): `~/.cache/fotoalbum/kacheln`, eigener
   User-Agent, zwei Verbindungen.
 - Es gibt keine Höchstzahl von Kacheln (Entscheidung 6). Der Bau nennt je Wanderung Anzahl und Größe der
-  Kacheln.
+  Kacheln und wie viele davon neu geladen wurden (seit Version 1.13).
 - Mit `grundkarte = false` werden keine Kacheln geladen. Die Route liegt dann auf einer leichten Fläche.
 
 ## 5. Platz auf der Seite

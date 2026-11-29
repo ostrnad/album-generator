@@ -19,6 +19,7 @@ import html
 import io
 import math
 import sys
+import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -44,7 +45,7 @@ try:
 except ModuleNotFoundError:
     HEIF_OK = False
 
-VERSION = "1.12"
+VERSION = "1.13"
 CONFIG_NAME = "album.toml"
 JPEG_EXT = {".jpg", ".jpeg"}
 HEIC_EXT = {".heic", ".heif"}
@@ -502,12 +503,47 @@ def bild_verarbeiten(pfad: Path, cfg: dict, pano: bool = False) -> dict:
     return {"w": w, "h": h, "kw": kw, "gw": gw, "klein": b64(klein), "gross": b64(gross), "voll": b64(voll)}
 
 
-def kachel_laden(url: str, zwischenspeicher: bool = True) -> bytes:
-    """Lädt eine Kartenkachel; einmal geladene Kacheln bleiben im Zwischenspeicher (~/.cache/fotoalbum).
-    zwischenspeicher=False lädt immer neu und speichert nichts (Testseiten mit lokalem Kachelserver)."""
+def kachel_datei(url: str) -> Path:
+    """Datei einer Kachel im Zwischenspeicher (~/.cache/fotoalbum/kacheln), benannt nach ihrer Adresse."""
     import hashlib
-    cache = Path.home() / ".cache" / "fotoalbum" / "kacheln"
-    datei = cache / (hashlib.sha1(url.encode()).hexdigest() + ".png")
+    return Path.home() / ".cache" / "fotoalbum" / "kacheln" / (hashlib.sha1(url.encode()).hexdigest() + ".png")
+
+
+def kacheln_ankuendigen(wo: str, urls: list[str], zwischenspeicher: bool, zusatz: str = "",
+                        alle_melden: bool = True) -> tuple[list[str], int]:
+    """Meldet vor dem Abruf, wie viele Kacheln aus dem Zwischenspeicher kommen und wie viele neu geladen werden.
+    alle_melden=False: nichts ausgeben, wenn alle schon im Zwischenspeicher liegen.
+    Rückgabe: leere Liste, in die kachel_laden Fehler beim Speichern einträgt (für kacheln_speicherfehler), und die
+    Zahl der Kacheln aus dem Zwischenspeicher."""
+    n = len(urls)
+    vorhanden = sum(kachel_datei(u).is_file() for u in urls) if zwischenspeicher else 0
+    if vorhanden == n:
+        if alle_melden:
+            print(f"{wo}: {n} Kacheln{zusatz} aus dem Zwischenspeicher")
+    else:
+        server = urllib.parse.urlsplit(urls[0]).hostname or urls[0]
+        rest = f", {vorhanden} aus dem Zwischenspeicher" if vorhanden else ""
+        aus = "" if zwischenspeicher else " (ohne Zwischenspeicher)"
+        print(f"{wo}: lade {n - vorhanden} von {n} Kacheln{zusatz} von {server}{rest}{aus} …")
+    return [], vorhanden
+
+
+def kacheln_speicherfehler(schreibfehler: list[str]) -> None:
+    """Warnt, wenn geladene Kacheln nicht im Zwischenspeicher abgelegt werden konnten."""
+    if schreibfehler:
+        ordner = kachel_datei("").parent
+        print(f"Warnung: {len(schreibfehler)} Kachel{'' if len(schreibfehler) == 1 else 'n'} ließ"
+              f"{'' if len(schreibfehler) == 1 else 'en'} sich nicht im Zwischenspeicher {ordner} ablegen "
+              f"({schreibfehler[0]}).\n"
+              "         Beim nächsten Bau werden sie erneut geladen. Schreibrechte und freien Platz prüfen.")
+
+
+def kachel_laden(url: str, zwischenspeicher: bool = True, schreibfehler: list[str] | None = None) -> bytes:
+    """Lädt eine Kartenkachel; einmal geladene Kacheln bleiben im Zwischenspeicher (~/.cache/fotoalbum).
+    zwischenspeicher=False lädt immer neu und speichert nichts (Testseiten mit lokalem Kachelserver).
+    Scheitert das Speichern, kommt die Meldung in schreibfehler (falls angegeben); die Kachel wird trotzdem geliefert."""
+    datei = kachel_datei(url)
+    cache = datei.parent
     if zwischenspeicher and datei.is_file():
         return datei.read_bytes()
     anfrage = urllib.request.Request(url, headers={"User-Agent": f"fotoalbum.py/{VERSION} (privates Fotoalbum-Werkzeug)"})
@@ -518,8 +554,9 @@ def kachel_laden(url: str, zwischenspeicher: bool = True) -> bytes:
     try:
         cache.mkdir(parents=True, exist_ok=True)
         datei.write_bytes(daten)
-    except OSError:
-        pass
+    except OSError as e:
+        if schreibfehler is not None:
+            schreibfehler.append(e.strerror or str(e))
     return daten
 
 
@@ -551,16 +588,18 @@ def karte_rendern(punkte: list[tuple[float, float]], kcfg: dict,
     n = 2 ** z
     kacheln = [(tx, ty) for tx in range(x0 // 256, (x0 + KARTE_W - 1) // 256 + 1)
                for ty in range(y0 // 256, (y0 + KARTE_H - 1) // 256 + 1) if 0 <= ty < n]
-    print(f"Lade Karte ({len(kacheln)} Kacheln, Zoomstufe {z}) …")
+    adresse = lambda t: kcfg["kacheln"].replace("{z}", str(z)).replace("{x}", str(t[0] % n)).replace("{y}", str(t[1]))
+    schreibfehler, _ = kacheln_ankuendigen("Karte", [adresse(t) for t in kacheln], zwischenspeicher,
+                                           f" (Zoomstufe {z})")
 
     def holen(t):
-        url = kcfg["kacheln"].replace("{z}", str(z)).replace("{x}", str(t[0] % n)).replace("{y}", str(t[1]))
-        with Image.open(io.BytesIO(kachel_laden(url, zwischenspeicher))) as k:
+        with Image.open(io.BytesIO(kachel_laden(adresse(t), zwischenspeicher, schreibfehler))) as k:
             return t, k.convert("RGB")
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         for (tx, ty), k in pool.map(holen, kacheln):
             bild.paste(k, (tx * 256 - x0, ty * 256 - y0))
+    kacheln_speicherfehler(schreibfehler)
     buf = io.BytesIO()
     bild.save(buf, "JPEG", quality=82, optimize=True, progressive=True)
     return base64.b64encode(buf.getvalue()).decode("ascii"), [(x - x0, y - y0) for x, y in xy]
@@ -1029,13 +1068,18 @@ def wanderung_ansichten(etappen: list[dict], stufen: list[int], grundkarte: bool
 
 
 def kacheln_jpeg(vorlage: str, kacheln: list[tuple[int, int, int]], qualitaet: int,
-                 zwischenspeicher: bool = True) -> list[str]:
-    """Lädt die Kacheln (z, x, y) und gibt sie als JPEG in Base64 zurück, in derselben Reihenfolge."""
+                 zwischenspeicher: bool = True, wo: str = "Wanderung") -> tuple[list[str], int]:
+    """Lädt die Kacheln (z, x, y) und gibt sie als JPEG in Base64 zurück, in derselben Reihenfolge, dazu die Zahl
+    der Kacheln aus dem Zwischenspeicher. wo: Name für die Meldung, wenn Kacheln neu geladen werden."""
+    adresse = lambda z, x, y: vorlage.replace("{z}", str(z)).replace("{x}", str(x % 2 ** z)).replace("{y}", str(y))
+    schreibfehler, vorhanden = kacheln_ankuendigen(wo, [adresse(*k) for k in kacheln], zwischenspeicher,
+                                                   alle_melden=False)
+
     def holen(k):
         z, x, y = k
-        url = vorlage.replace("{z}", str(z)).replace("{x}", str(x % 2 ** z)).replace("{y}", str(y))
+        url = adresse(z, x, y)
         try:
-            roh = kachel_laden(url, zwischenspeicher)
+            roh = kachel_laden(url, zwischenspeicher, schreibfehler)
         except OSError as e:
             fehler(f"Kachel {z}/{x}/{y} ließ sich nicht laden ({e}).\n"
                    "       Netzverbindung und die Adresse in 'kacheln' prüfen.")
@@ -1049,7 +1093,9 @@ def kacheln_jpeg(vorlage: str, kacheln: list[tuple[int, int, int]], qualitaet: i
         return base64.b64encode(buf.getvalue()).decode("ascii")
 
     with ThreadPoolExecutor(max_workers=2) as pool:
-        return list(pool.map(holen, kacheln))
+        bilder = list(pool.map(holen, kacheln))
+    kacheln_speicherfehler(schreibfehler)
+    return bilder, vorhanden
 
 
 def wanderung_daten(w: dict, basis: Path, fotos: dict, kachel_nr: int = 1,
@@ -1246,10 +1292,16 @@ def wanderung_daten(w: dict, basis: Path, fotos: dict, kachel_nr: int = 1,
     liste = sorted(benoetigt)
     bloecke = []
     if liste:
-        bilder = kacheln_jpeg(ein["kacheln"], liste, ein["kachel_qualitaet"], zwischenspeicher)
+        bilder, vorhanden = kacheln_jpeg(ein["kacheln"], liste, ein["kachel_qualitaet"], zwischenspeicher, wo)
         bloecke = [(f"kachel-{kachel_nr + i}", b64) for i, b64 in enumerate(bilder)]
         groesse = sum(len(b) for _, b in bloecke) * 3 // 4
-        print(f"{wo}: {len(bloecke)} Kacheln, {mb(groesse)}")
+        if vorhanden == len(bloecke):
+            herkunft = ", alle aus dem Zwischenspeicher"
+        elif vorhanden:
+            herkunft = f", {len(bloecke) - vorhanden} neu geladen, {vorhanden} aus dem Zwischenspeicher"
+        else:
+            herkunft = ", alle neu geladen"
+        print(f"{wo}: {len(bloecke)} Kacheln, {mb(groesse)}{herkunft}")
     kacheln = [[z, x, y, kennung] for (z, x, y), (kennung, _) in zip(liste, bloecke)]
 
     daten = {"version": 1, "titel": titel, "grundkarte": ein["grundkarte"], "quelle": ein["quelle"] if liste else "",
