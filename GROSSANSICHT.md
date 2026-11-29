@@ -1,9 +1,10 @@
 # GROSSANSICHT – Die Großansicht als Web Component
 
-**Stand: beschrieben, Entscheidungen (Abschnitt 11) noch nicht bestätigt, nicht umgesetzt.** Vorhaben A aus
-[GRUNDANSICHT.md](GRUNDANSICHT.md): die Großansicht als Web Component `<album-grossansicht>` in
-`widgets/grossansicht/`. Angeschlossen ans Album wird sie erst in Vorhaben C; bis dahin läuft sie nur auf ihrer
-Testseite.
+**Stand: umgesetzt, noch nicht angeschlossen.** Vorhaben A aus [GRUNDANSICHT.md](GRUNDANSICHT.md): die
+Großansicht als Web Component `<album-grossansicht>` in `widgets/grossansicht/`, dazu der gemeinsame Teil
+`widgets/gemeinsam/knoepfe.js`. Angeschlossen ans Album wird sie erst in Vorhaben C; bis dahin läuft sie nur auf
+ihrer Testseite. Der Implementierungsplan (Abschnitt 14) ist abgearbeitet; was geprüft ist, steht in Abschnitt 12,
+offene Punkte in Abschnitt 13.
 
 Dieses Dokument beschreibt, was die Component tut und wie sie aussieht. Es baut auf dem Grunddesign in
 [DESIGN.md](DESIGN.md) auf, auf den Grundsätzen in [SPEC.md](SPEC.md) (6.2 und 6.3), auf der Architektur in
@@ -228,8 +229,8 @@ heute.
 ### 8.2 Neu: `widgets/gemeinsam/knoepfe.js` – `window.AlbumKnoepfe` (Entscheidung 8)
 
 Großansicht, Wanderung und Panorama bauen dieselben Knöpfe aus DESIGN 5 und dieselben Bedienungssymbole je
-selbst nach (`wanderung.js`: `I_ZURUECK`, `I_WEITER`, `I_X`, `.rund`; `panorama.js`: `.zoom button`; heute in
-`fotoalbum.py` `I_PREV`, `I_NEXT`, `I_X`, `I_SAVE`, `I_MOON`, `I_SUN`). Vorschlag:
+selbst nach (`wanderung.js`: `I_ZURUECK`, `I_WEITER`, `I_X`, `.rund`; `panorama.js`: `.zoom button`; in
+`fotoalbum.py` `I_PREV`, `I_NEXT`, `I_X`, `I_SAVE`, `I_MOON`, `I_SUN`). Deshalb gibt es sie jetzt gemeinsam:
 
 - `AlbumKnoepfe.CSS`: die Knopfarten aus DESIGN 5 für ein Shadow DOM:
 
@@ -241,13 +242,13 @@ selbst nach (`wanderung.js`: `I_ZURUECK`, `I_WEITER`, `I_X`, `.rund`; `panorama.
 
   dazu `[disabled]` (35 % deckend), Fokusrahmen und die Grundregeln für `button` (Schrift erben,
   `-webkit-tap-highlight-color`).
-- `AlbumKnoepfe.symbol(name, groesse)`: SVG der Bedienungssymbole `zurueck`, `weiter`, `zu`, `speichern`,
-  `mond`, `sonne` (über `AlbumZeichnen.svg`). Getrennt von `symbole.js`, die nur die Symbole der Stationen und
+- `AlbumKnoepfe.symbol(name, groesse, klasse)`: SVG der Bedienungssymbole `zurueck`, `weiter`, `zu`,
+  `speichern`, `mond`, `sonne` (über `AlbumZeichnen.svg`, ohne `groesse` 20 px beim Blättern, sonst 18 px;
+  `klasse` setzt eine Klasse am `<svg>`). `zeichnen.js` muss erst beim Aufruf geladen sein, nicht schon beim
+  Laden von `knoepfe.js` (`komponenten_js` sortiert die gemeinsamen Dateien alphabetisch). Getrennt von `symbole.js`, die nur die Symbole der Stationen und
   Halte enthält und von `fotoalbum.py` als JSON gelesen wird.
 - In A benutzt sie nur die Großansicht. Wanderung und Panorama werden später umgestellt (in C oder als eigene
   Aufgabe), jeweils mit Bildvergleich vorher/nachher; A ändert ihre Dateien nicht (GRUNDANSICHT 9).
-
-Alternative: Knöpfe und Symbole bleiben in `grossansicht.js`, und das Herauslösen kommt später.
 
 ### 8.3 Bewusst nicht gemeinsam
 
@@ -263,7 +264,7 @@ Alternative: Knöpfe und Symbole bleiben in `grossansicht.js`, und das Herauslö
 
 | | |
 |---|---|
-| Datei | `widgets/grossansicht/grossansicht.js`, braucht aus `widgets/gemeinsam/` `einbettung.js`, `zeichnen.js`, `format.js` (und `knoepfe.js`, Entscheidung 8) |
+| Datei | `widgets/grossansicht/grossansicht.js`, braucht aus `widgets/gemeinsam/` `einbettung.js`, `zeichnen.js`, `format.js`, `knoepfe.js` |
 | Element | `<album-grossansicht>`, höchstens eines je Seite |
 | Eingabe | Ereignis `album-grossansicht` am `document` (4.1); keine Eigenschaft `daten` |
 | Inhalt | die Großansicht ohne JavaScript (4.3); wird durch das Shadow DOM ersetzt |
@@ -281,15 +282,21 @@ Alternative: Knöpfe und Symbole bleiben in `grossansicht.js`, und das Herauslö
 <album-grossansicht thema>…Großansicht ohne JavaScript (GRUNDANSICHT 5.2)…</album-grossansicht>
 ```
 
-- `KOMPONENTEN_BRAUCHEN["grossansicht"] = ["format", "zeichnen"]` (dazu `"knoepfe"`, Entscheidung 8).
+- `KOMPONENTEN_BRAUCHEN["grossansicht"] = ["format", "knoepfe", "zeichnen"]`; bis dahin ergänzt die Testseite den
+  Eintrag nur zur Laufzeit.
 - Der Rumpf hört auf `album-thema` und schaltet um wie mit seinem eigenen Knopf.
 - Das alte `.lb`-HTML, die `.lb*`-Regeln, `.speichern`, `.nav` und der Abschnitt „Großansicht" in `JS` entfallen.
   `.rund` bleibt für den Knopf des Rumpfs.
 - Die Großansicht steht in jedem Album mit mindestens einem Foto (Galerie oder Wanderung).
+- Das vorläufige CSS der Großansicht ohne JavaScript (`OHNE_JS_CSS`) und der Ersatz für das Raster
+  (`ERSATZ_JS`) in `widgets/grossansicht/testseite.py` werden durch das CSS des Rumpfs (B) bzw. `<album-raster>`
+  ersetzt.
+- Der Bildvergleich im Prüfskript vergleicht dann das Album mit der Component gegen die Testseite statt die alte
+  Großansicht gegen die neue; er bleibt so sinnvoll.
 
 ### 9.3 Auf einer fremden Seite
 
-`einbettung.js`, `zeichnen.js`, `format.js` (und `knoepfe.js`) sowie `grossansicht.js` einbinden, ein leeres
+`einbettung.js`, `zeichnen.js`, `format.js`, `knoepfe.js` sowie `grossansicht.js` einbinden, ein leeres
 `<album-grossansicht>` auf die Seite stellen, die Bilder als `<img>` oder `<script type="application/octet-stream"
 data-typ="image/jpeg">` mit `id` dazu, Farben über die Variablen setzen. Ein Widget wie die Wanderung öffnet sie
 dann per Ereignis. Den Hell/Dunkel-Knopf nur mit `thema`, wenn die Seite auf `album-thema` hört.
@@ -325,8 +332,9 @@ es nicht. Die Schattenfarbe `rgba(0,0,0,.14)` des Passepartouts ist wie heute fe
 
 ## 11. Entscheidungen
 
-Vorschläge nach dem Vorbild der vorhandenen Widgets (ARCHITEKTUR 8.10); vor der Umsetzung vom Nutzer zu
-bestätigen. 1 folgt aus ARCHITEKTUR 2 und GRUNDANSICHT, der Rest ist neu.
+Festlegungen nach dem Vorbild der vorhandenen Widgets (ARCHITEKTUR 8.10). 1 folgt aus ARCHITEKTUR 2 und
+GRUNDANSICHT; 2–10 waren Vorschläge, die der Nutzer vor der Umsetzung bestätigt hat („Passt so"), jeweils ohne die
+genannte Alternative.
 
 1. **Aussehen und Bedienung wie Version 1.9** (6, 7), geprüft per Bildvergleich (14, Schritt 6).
 2. **Hell/Dunkel-Knopf nur mit Attribut `thema`.** Im Album setzt der Bau es (C). Auf einer fremden Seite, die
@@ -358,8 +366,15 @@ bestätigen. 1 folgt aus ARCHITEKTUR 2 und GRUNDANSICHT, der Rest ist neu.
 
 ## 12. Ungeprüft
 
-Noch nichts umgesetzt, also nichts geprüft. Von vornherein nur in Chrome (Playwright) prüfbar; Safari, Firefox
-und echte Handys bleiben ungeprüft, ebenso Speichern am iPhone (SPEC 8).
+- Geprüft in Chrome (Playwright), Desktop- und Handybreite, hell und dunkel, ohne JavaScript:
+  - Aussehen pixelgleich mit der Großansicht von Version 1.9: alle sieben Fotos des Falls `raster` (quer, hoch,
+    quadratisch, klein; mit und ohne Unterschrift und Datum; erstes und letztes), Album aus `fotoalbum.py build`
+    gegen die Testseite, nach dem Laden des großen Bildes. Das Prüfskript wiederholt das für drei Fotos.
+  - Alles, was das Prüfskript im Browser prüft (15), besteht; dass die Prüfungen anschlagen, ist mit absichtlich
+    eingebauten Fehlern ausprobiert (Grenze der Blob-URLs, Rand des Passepartouts, Esc).
+  - Wischen nur mit künstlichen Touch-Ereignissen, nicht mit echten Fingern.
+- Nicht geprüft: Safari, Firefox, echte Handys; Speichern am iPhone (SPEC 8); Speicherbedarf mit vielen großen
+  Bildern; das Bild vor dem Laden des großen Bildes (Vorschau) nur auf gleiche Größe, nicht pixelweise.
 
 ## 13. Offene Punkte
 
@@ -369,17 +384,22 @@ und echte Handys bleiben ungeprüft, ebenso Speichern am iPhone (SPEC 8).
   werden, wird mit 36 Bildern geprüft (GRUNDANSICHT 11, Speicherbedarf).
 - Ob das Element vor dem Laden des Skripts kurz seinen Inhalt zeigt, hängt vom CSS des Rumpfs ab (B: Regeln nur
   mit `html:not(.js)` und `:target`); auf der Testseite geprüft.
+- **Für B:** Das `<img>` im Raster wiederholt heute die 480er Vorschau als `src`, obwohl sie schon in `srcset`
+  steht (Version 1.9, `cmd_build`); die Testseite macht es ebenso. Damit steht die 480er zweimal in der Datei,
+  entgegen „jedes Bild genau einmal" (GRUNDANSICHT 12). Das Prüfskript zählt deshalb je `<img>` jede Fassung
+  einmal.
 - Anschluss, Verweise in AGENTS.md, ARCHITEKTUR.md, SPEC.md, README.md und DESIGN.md sowie das erweiterte
   `detail` der Wanderung: Vorhaben C.
 
 ## 14. Implementierungsplan
 
-Branch `feat/grossansicht`. Jeder Schritt ist ein eigener Commit und wird vor dem nächsten geprüft. `fotoalbum.py`
-bleibt unverändert (GRUNDANSICHT 9).
+Alle Schritte sind umgesetzt (Branch `feat/grossansicht`, je Schritt ein Commit; Schritt 6 hat keinen eigenen,
+der Bildvergleich steckt im Prüfskript). `fotoalbum.py` ist unverändert (GRUNDANSICHT 9). Was dabei geprüft
+wurde, steht in 12.
 
 **Schritt 1 – Beschreibung.** Dieses Dokument.
 
-**Schritt 2 – `widgets/gemeinsam/knoepfe.js`** (nur bei Entscheidung 8): Knopfarten und Bedienungssymbole (8.2).
+**Schritt 2 – `widgets/gemeinsam/knoepfe.js`:** Knopfarten und Bedienungssymbole (8.2).
 
 **Schritt 3 – Testseite ohne Component.** `widgets/grossansicht/testseite.py` nach dem Muster der anderen
 (`widgets/gemeinsam/testseite.py`):
@@ -434,11 +454,12 @@ Zusätzlich zu den Prüfungen in AGENTS.md:
 
   | Fall | prüft |
   |---|---|
-  | `raster` | sechs Fotos (hoch, quer, quadratisch), mit und ohne Unterschrift und Datum, aus dem Raster geöffnet |
+  | `raster` | sechs Fotos (hoch, quer, quadratisch) und ein kleines (360 × 240, nicht vergrößert), mit und ohne Unterschrift und Datum, aus dem Raster geöffnet; Vorlage des Bildvergleichs |
   | `lang` | lange Unterschrift, sehr lange Wörter, viele Fotos |
   | `einzeln` | ein einziges Foto: beide Blätterknöpfe aus, Zähler „1 / 1" |
   | `skript` | Bilder nur in `<script>`-Blöcken (wie Fotos der Wanderung), mehr als 4: Grenze der Blob-URLs |
   | `minimal` | Ereignis nur mit `bild` (fremde Seite): Einpassen ohne Maße, `foto.jpg`, ohne `thema` kein Knopf |
 
-- Aussehen gleich wie Version 1.9 (Bildvergleich, 14 Schritt 6); Desktop und Handy, hell und dunkel.
+- Aussehen gleich wie Version 1.9 (Bildvergleich im Prüfskript gegen `beispielalbum.html`, 14 Schritt 6); Desktop
+  und Handy, hell und dunkel.
 - Nach Änderungen an `format.js`, `zeichnen.js` oder `einbettung.js` auch die Prüfskripte der anderen Widgets.
