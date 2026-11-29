@@ -1,7 +1,7 @@
 # SPEC – fotoalbum.py
 
 Verbindliche Beschreibung dessen, was das Tool tut und tun soll. Abschnitte 1–7 beschreiben den umgesetzten
-Stand (Version `1.12`), Abschnitt 8 die bekannten Lücken, Abschnitt 9 das Geplante mit offenen Entscheidungen.
+Stand (Version `1.13`), Abschnitt 8 die bekannten Lücken, Abschnitt 9 das Geplante mit offenen Entscheidungen.
 
 ## 1. Ziel und Grundsätze
 
@@ -178,7 +178,10 @@ Fehler enden mit `Fehler: …` und Exit-Code ≠ 0. Meldungen sind deutsch.
 - Unter der Karte eine Liste mit Nummer, Text und Datum; ein Klick auf eine Markierung hebt den Eintrag in der
   Liste hervor und scrollt bei Bedarf hin. Hat kein Wegpunkt Text oder Datum, entfällt die Liste.
 - Dunkelmodus: CSS-Filter auf dem Kartenbild. Quellenangabe unten rechts auf der Karte.
-- Kachelabruf mit eigenem User-Agent, 2 parallele Verbindungen, Zwischenspeicher `~/.cache/fotoalbum/kacheln`.
+- Kachelabruf mit eigenem User-Agent, 2 parallele Verbindungen, Zwischenspeicher `~/.cache/fotoalbum/kacheln`
+  (eine Datei je Kacheladresse, ohne Ablaufdatum). Seit Version 1.13 nennt der Bau, wie viele Kacheln neu geladen
+  werden und wie viele aus dem Zwischenspeicher kommen, und warnt, wenn sich geladene Kacheln dort nicht ablegen
+  lassen (sie würden sonst bei jedem Bau neu geladen).
 
 ### 6.7 Panorama
 
@@ -199,7 +202,8 @@ Seit Version 1.12 im Album, vollständig beschrieben in [WANDERUNG.md](WANDERUNG
 - Die Fotos der Tour verweisen auf `[[bild]]` (9.6); im Raster stehende Fotos werden wiederverwendet, die übrigen
   einmal eingebettet (5). Aus der Tour geöffnet, blättert die Großansicht durch die Fotos der Tour.
 - Kacheln: je Wanderung eigener Kachelserver (`kacheln`, Standard OpenStreetMap) und eigene Quellenangabe,
-  Zwischenspeicher und Abruf wie bei der Karte (6.6). Der Bau nennt Anzahl und Größe der Kacheln.
+  Zwischenspeicher und Abruf wie bei der Karte (6.6). Der Bau nennt Anzahl und Größe der Kacheln und wie viele
+  davon neu geladen wurden.
 - Ohne JavaScript ist von der Wanderung nichts zu sehen, auch nicht die Pille; der Hinweis unter dem Kopf nennt
   sie (WANDERUNG.md 13.1).
 
