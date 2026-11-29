@@ -35,8 +35,8 @@ Reihenfolge in der Datei (Zeilennummern verschieben sich, per `grep -n` suchen):
 | Kopf | Imports, `VERSION`, `DEFAULTS`, `KARTE_DEFAULTS`, Konstanten |
 | Hilfsfunktionen | `fehler`, `symbole` (liest `widgets/gemeinsam/symbole.js`), `exif_lesen`, `ist_panorama`, `pano_bildwinkel_exif`, `entfernung_km`, `als_datum`, `datum_text`, `zeitraum_text` |
 | Schritt 1 | `cmd_init` – schreibt die `album.toml` zeilenweise |
-| Schritt 2 | `jpeg_bytes`, `bild_verarbeiten`, `kachel_laden`, `karte_rendern`, `karte_html`, `klappbar`, `stationen_html`, `cmd_build` |
-| Einbettung | `eingebettet`, `panorama_figur`, `widget_daten_json`, `komponenten_js`, `UEBERGABE_JS` |
+| Schritt 2 | `jpeg_bytes`, `bild_verarbeiten`, `kachel_laden`, `karte_rendern`, `karte_html`, `klappbar`, `stationen_daten`, `cmd_build` |
+| Einbettung | `hinweis_ohne_js`, `eingebettet`, `panorama_figur`, `widget_daten_json`, `komponenten_js`, `UEBERGABE_JS` |
 | Vorlage | `DARK_VARS`, `dark_css`, `CSS`, Icons, `TEMPLATE`, `JS` |
 | Schrift | `FONT_400`, `FONT_600` (Base64, nicht lesen) |
 | Einstieg | `main` mit `argparse` |
@@ -49,10 +49,11 @@ Wie die Vorlage zusammengesetzt wird:
   `%%DATEN%%` teilen die Seite, damit die großen Base64-Blöcke direkt in die Datei gestreamt werden.
 - Web Components liegen in `widgets/<name>/<name>.js` (ARCHITEKTUR.md 5.1), gemeinsame Hilfen in
   `widgets/gemeinsam/` (`einbettung.js`, `symbole.js` mit der gemeinsamen Symbol-Tabelle für Stationen und
-  Halte). `komponenten_js` hängt nur die benutzten an (`KOMPONENTEN_BRAUCHEN` nennt die gemeinsamen Dateien), dazu `UEBERGABE_JS`, das den JSON-Block
+  Halte, `zeichnen.js` mit Hilfen für Text und Symbole, `zeitleiste.js` für Stationen und „Unterwegs"). `komponenten_js` hängt nur die benutzten an (`KOMPONENTEN_BRAUCHEN` nennt die gemeinsamen Dateien), dazu `UEBERGABE_JS`, das den JSON-Block
   `album-daten` (`%%WIDGETDATEN%%`) per Eigenschaft `daten` an die Elemente mit `data-daten` verteilt.
-  Bisher umgesetzt: `panorama` und `wanderung` (diese nur auf ihrer Testseite). Die übrigen Teile stecken noch
-  in `CSS`/`JS`.
+  Bisher umgesetzt: `panorama`, `stationen`, `abschnitt` (einklappbarer Abschnitt, STATIONEN.md 7) und
+  `wanderung` (diese nur auf ihrer Testseite). Die übrigen Teile stecken noch in `CSS`/`JS`; die Karte klappt
+  noch per `klappbar()` ohne JavaScript.
 - Alles, was aus der Konfiguration ins HTML geht, läuft durch `html.escape`.
 
 ## Regeln für Änderungen
@@ -60,7 +61,8 @@ Wie die Vorlage zusammengesetzt wird:
 1. **G1 – Eine Datei.** Die erzeugte HTML-Datei lädt nichts nach: keine CDN-Skripte, keine Webfonts, keine
    externen Bilder. Ausnahme wird erst der verlinkte Modus (SPEC 9.1).
 2. **G2 – Ohne JavaScript nutzbar.** Neue Inhalte müssen als HTML/CSS sinnvoll dastehen; JavaScript wertet
-   nur auf. Elemente, die nur mit JavaScript funktionieren, per `.js`-Klasse einblenden.
+   nur auf. Elemente, die nur mit JavaScript funktionieren, per `.js`-Klasse einblenden. Teile, die schon Web
+   Components sind (Stationen), folgen G2′ (ARCHITEKTUR.md 2): ohne JavaScript nichts, dafür der Hinweis.
 3. **G3 – Keine Foto-Metadaten in der Ausgabe.** Kein EXIF durchreichen.
 4. **Hell und Dunkel gemeinsam pflegen.** Farben nur über CSS-Variablen; dunkle Werte in `DARK_VARS`,
    zusätzliche dunkle Regeln in `dark_css()`.
@@ -78,7 +80,7 @@ Wie die Vorlage zusammengesetzt wird:
 
 ## Prüfen
 
-Automatisierte Tests gibt es bisher nur für die Wanderung (Prüfskript, siehe unten). Jede Änderung so prüfen:
+Automatisierte Tests gibt es bisher nur für Wanderung und Stationen (Prüfskripte, siehe unten). Jede Änderung so prüfen:
 
 ```
 python -c "import ast; ast.parse(open('fotoalbum.py', encoding='utf-8').read())"
@@ -101,7 +103,9 @@ und ein Beispielalbum. Ein Workflow veröffentlicht sie bei jedem Push auf GitHu
 (`<branch>/<widget>/`). Bei Änderungen an einer Component ihre Testseite ansehen.
 
 Prüfskripte: `python widgets/wanderung/pruefen.py` prüft die Aufbereitung der Wanderung und, wenn Node mit
-Playwright da ist, das Widget im Browser (WANDERUNG.md 16). Nach Änderungen an der Wanderung laufen lassen;
+Playwright da ist, das Widget im Browser (WANDERUNG.md 16); `python widgets/stationen/pruefen.py` ebenso die
+Stationen samt Bau und Abschnitt (STATIONEN.md 15). Nach Änderungen an Wanderung, Stationen oder den
+gemeinsamen Dateien (`zeichnen.js`, `zeitleiste.js`) beide laufen lassen;
 Exit-Code 1 heißt, eine Prüfung ist fehlgeschlagen. Der Workflow führt bei jedem Push den Python-Teil aus
 (`--ohne-browser`); den Browser-Teil vor dem Push lokal laufen lassen.
 

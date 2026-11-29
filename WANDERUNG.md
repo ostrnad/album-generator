@@ -625,7 +625,8 @@ Das Passepartout (5) gehört zur Component (`:host`), damit sie auch auf fremden
 ### 15.6 Für den Anschluss an die `album.toml`
 
 - `cmd_build`: `[[wanderung]]` lesen, `wanderung_daten` je Wanderung aufrufen, Kacheln als `<script>`-Blöcke
-  streamen, Element im Abschnitt zwischen Karte und Fotoraster einfügen (5), einklappbar mit Pille.
+  streamen, Element im Abschnitt zwischen Karte und Fotoraster einfügen (5), einklappbar mit Pille; dafür gibt
+  es `<album-abschnitt>` (STATIONEN.md 7).
 - Fotos der Tour: Vorschauen aus dem Raster wiederverwenden, eigene Blöcke nur für Fotos außerhalb von
   `[galerie]` (12); die Großansicht muss auf `album-grossansicht` hören.
 - `cmd_init`: GPX-Dateien zusammenfassen (3.4), Blöcke und Kachel-Schätzung schreiben (3.3); dafür kommen die
