@@ -1,9 +1,9 @@
 # KARTE – Das Karten-Widget (Wegpunkte)
 
-**Stand: beschrieben, noch nicht umgesetzt (geplant für Version 1.9).** Die Karte wird als Web Component
-`<album-karte>` in `widgets/karte/` umgesetzt. Dabei werden die Datums- und Zahlenformate der Wanderung zu einem
-gemeinsamen Teil (`widgets/gemeinsam/format.js`), und die Karte bekommt den einklappbaren Abschnitt
-`<album-abschnitt>` der Stationen. Der Implementierungsplan steht in Abschnitt 14, offene Punkte in Abschnitt 13.
+**Stand: umgesetzt (Version 1.9)** als Web Component `<album-karte>` in `widgets/karte/`. Dabei sind die Datums-
+und Zahlenformate der Wanderung zu einem gemeinsamen Teil geworden (`widgets/gemeinsam/format.js`), und die
+Karte klappt mit dem Abschnitt `<album-abschnitt>` der Stationen. Was geprüft ist, steht in Abschnitt 12, offene
+Punkte in Abschnitt 13.
 
 Dieses Dokument beschreibt, was das Widget tut und wie es aussieht. Es baut auf dem Grunddesign in
 [DESIGN.md](DESIGN.md) auf, auf den Grundsätzen G1–G6 in [SPEC.md](SPEC.md) (heute 6.5 und 6.6) und auf der
@@ -167,9 +167,9 @@ vorgesehen, wandern die Formate deshalb aus `wanderung.js` in eine gemeinsame Da
 | `zahl(wert, stellen)` | `2.093`, `4,7` |
 | `km(m)`, `meter(m)`, `dauer(s)` | `4,7 km`, `825 m`, `2:53 h` |
 
-Die Wanderung wird darauf umgestellt; ihr Aussehen bleibt pixelgleich (Bildvergleich, Schritt 2). Python und
-JavaScript formatieren Daten damit an je genau einer Stelle (ARCHITEKTUR 5: beide gegeneinander prüfen; das
-übernimmt das Prüfskript, 15).
+Die Wanderung benutzt sie von dort; ihr Aussehen ist dabei pixelgleich geblieben (12). Python und JavaScript
+formatieren Daten damit an je genau einer Stelle (ARCHITEKTUR 5: beide gegeneinander prüfen; das übernimmt das
+Prüfskript, 15).
 
 ### 8.2 Schon vorhanden und mitbenutzt
 
@@ -225,7 +225,7 @@ Kartenbild als `<script type="application/octet-stream" data-typ="image/jpeg" id
   fehlen aber die Stationen und die Karte."
 - Folge: Ohne JavaScript bleiben nur Kopf, Hinweis, Fotoraster und Fuß. Das ist schon fast G2′; es fehlt nur
   noch die Großansicht ohne JavaScript (ARCHITEKTUR 3.1), die mit der Großansicht-Component kommt.
-- `klappbar()` und die Checkbox-Regeln (`.klapp*`) werden nicht mehr gebraucht und entfallen. Damit ist
+- `klappbar()` und die Checkbox-Regeln (`.klapp*`) werden nicht mehr gebraucht und sind entfallen. Damit ist
   SPEC 7 „Einklappen per Checkbox" erledigt.
 
 ### 10.2 Hell und Dunkel
@@ -248,8 +248,8 @@ abgedunkelt; Route, Marken und Quellenangabe bleiben wie bisher.
 
 ## 11. Entscheidungen
 
-Festlegungen nach dem Vorbild der vorhandenen Widgets (ARCHITEKTUR 8.10). Vorschläge, die der Nutzer vor der
-Umsetzung bestätigen soll, sind 1–5.
+Festlegungen nach dem Vorbild der vorhandenen Widgets (ARCHITEKTUR 8.10). 1–5 waren Vorschläge; der Nutzer hat
+sie vor der Umsetzung bestätigt.
 
 1. **Statisch bleiben:** Die Karte bleibt ein fertiges Bild ohne Zoom (Aussehen bleibt, ARCHITEKTUR 2).
    Alternative: die Kartenansicht der Wanderung herauslösen und die Karte zoombar machen; das wäre eine neue
@@ -264,87 +264,34 @@ Umsetzung bestätigen soll, sind 1–5.
 
 ## 12. Ungeprüft
 
-Nach der Umsetzung hier eintragen, was geprüft ist und was nicht.
+- Geprüft in Chrome (Playwright), Desktop- und Handybreite, hell und dunkel, ohne JavaScript:
+  - Album pixelgleich mit Version 1.8: Route mit Liste, Punkte ohne Liste und viele Wegpunkte mit langen Texten
+    (ganze Seite; Desktop offen, Handy aufgeklappt; hell und dunkel).
+  - Wanderungs-Widget nach dem Auslagern von `format.js` pixelgleich mit vorher (Fälle `bergfex`, `mehrtaegig`,
+    `nur-rte`, `ohne-hoehe-zeit`).
+  - Klick auf eine Marke, Karte ohne Liste, Startzustand des Abschnitts, Hinweis ohne JavaScript.
+  - Datumsformate Python gegen `format.js` (Node).
+  - Prüfskript (15) besteht, auch der Browser-Teil.
+- Nicht geprüft: Safari, Firefox, echte Handys; das sanfte Scrollen zum Listeneintrag nur in Chrome.
 
 ## 13. Offene Punkte
 
-- Entscheidungen 1–5 sind Vorschläge; der Nutzer kann sie vor der Umsetzung ändern.
 - Abruf echter OpenStreetMap-Kacheln bleibt ungeprüft (SPEC 8); getestet wird mit dem lokalen Kachelserver.
 
 ## 14. Implementierungsplan
 
-Branch `feat/karte`. Jeder Schritt ist ein eigener Commit (AGENTS.md, Git) und wird vor dem nächsten geprüft.
-
-**Schritt 1 – Beschreibung.** Dieses Dokument. Verweise in AGENTS.md und ARCHITEKTUR.md (Stand).
-
-**Schritt 2 – `format.js`, Wanderung umstellen.**
-
-- Vorher: Bildschirmfotos des ganzen Wanderungs-Widgets (`bergfex`, `mehrtaegig`, `nur-rte`; Desktop und Handy,
-  hell und dunkel) mit Playwright.
-- `widgets/gemeinsam/format.js` (8.1) anlegen; `wanderung.js` benutzt es statt eigener Funktionen.
-- `KOMPONENTEN_BRAUCHEN["wanderung"]` um `format` ergänzen.
-- Nachher: dieselben Bildschirmfotos, pixelweise verglichen. `widgets/wanderung/pruefen.py` und
-  `widgets/stationen/pruefen.py` müssen bestehen.
-
-**Schritt 3 – Aufbereitung in Python.**
-
-- `karte_daten(cfg, zwischenspeicher=True)` neben `karte_html`: dieselben Prüfungen, liefert den Ausschnitt
-  (4.1) und das Kartenbild als Base64 oder `None`. Die Marken-Berechnung wandert aus `karte_html` hierher.
-- `karte_rendern` und `kachel_laden` bekommen `zwischenspeicher` durchgereicht (Testseite mit lokalem
-  Kachelserver, wie bei der Wanderung).
-- Noch nicht in `cmd_build` benutzt.
-
-**Schritt 4 – `<album-karte>` mit Testseite.**
-
-- `widgets/karte/karte.js` nach dem Muster von `stationen.js` und `wanderung.js`: Shadow DOM, `daten`-Eigenschaft
-  (auch vor `customElements.define` gesetzt), Attribut `aktiv`, Passepartout am `:host`.
-- `widgets/karte/testdaten/faelle.toml` (synthetisch, eingecheckt) mit den Fällen aus Abschnitt 15; die
-  Testseite `widgets/karte/testseite.py` bereitet sie mit `karte_daten` auf und holt die Kacheln vom lokalen
-  Kachelserver der Wanderung.
-- Beispielalbum der Testseite: Stationen, Karte und Fotos.
-
-**Schritt 5 – Anschluss im Album, Version 1.9.**
-
-- `cmd_build`: `karte_daten` statt `karte_html`; `widget_daten["karte"]`, Komponenten `abschnitt` und `karte`;
-  Kartenbild als `<script>`-Block; HTML nach 9.2 an `%%KARTE%%`; „die Karte" im Hinweis ohne JavaScript.
-- Entfernen: `karte_html`, `wp_titel`, `klappbar`; aus `CSS` die Regeln `.klapp*`, `.karte*`, `.route*`, `.pin`,
-  `.wp-*`, `.wegpunkte*`, `.quelle`; aus `dark_css()` die Regel für `.karte-bild>img`. Neu im CSS:
-  `album-karte:not(:defined)`.
-- `VERSION = "1.9"`, SPEC.md und README.md im selben Commit (AGENTS.md Regel 10).
-- Vergleich mit Version 1.8: dasselbe Testalbum (Stationen, Karte mit Route und Liste, Fotos) mit beiden Ständen
-  bauen, Bildschirmfotos der ganzen Seite pixelweise vergleichen (Desktop offen; Handy mit aufgeklappter Karte;
-  hell und dunkel); dazu ein Album mit `art = "punkte"` ohne Liste.
-
-**Schritt 6 – Prüfskript.**
-
-- `widgets/karte/pruefen.py` nach dem Muster der anderen, Exit-Code 1 bei Fehlern:
-  - Python: Datenformat 4.1, Marken nah beieinanderliegender Wegpunkte, `route` bei einem Wegpunkt, alle Fehler
-    aus 3.2, `anzeigen = false`, Album ohne Wegpunkte, Hinweis mit Stationen und Karte, das Beispiel aus
-    README.md baut (lokaler Kachelserver statt OpenStreetMap).
-  - Datumsformat Python gegen JavaScript (`datum_text`/`zeitraum_text` gegen `AlbumFormat`), wenn Node da ist.
-  - Browser (Playwright): Anzahl der Marken und Listeneinträge, Klick auf eine Marke hebt den Eintrag hervor,
-    ohne Liste keine Klicks, Startzustand des Abschnitts, ohne JavaScript weder Pille noch Abstand.
-- Workflow „Testseiten": `python widgets/karte/pruefen.py --ohne-browser` ergänzen.
-
-**Schritt 7 – Beschreibungen nachziehen.**
-
-- SPEC.md: G2 (nur noch Kopf, Raster, Unterschriften, Hell/Dunkel), 6.5, 6.6 kurz fassen mit Verweis hierher,
-  7 (Checkbox-Entscheidung erledigt), 8.
-- README.md: „Was die erzeugte Seite kann", Ohne JavaScript.
-- ARCHITEKTUR.md: Stand, Tabelle 4, 8.10 („Mit der Karte festgelegt": `format.js`), 9.
-- DESIGN.md: Tabelle 8.
-- WANDERUNG.md: 15.3 (`format.js`).
-- AGENTS.md: Aufbau von `fotoalbum.py`, Liste der Components und Prüfskripte, Regel 2, Prüfen (Einklappen).
-- Dieses Dokument: Stand, Abschnitt 12.
+Alle Schritte sind umgesetzt (Branch `feat/karte`, je Schritt ein Commit); es ist nichts offen. Was dabei geprüft
+wurde, steht in Abschnitt 12.
 
 ## 15. Prüfen
 
 Zusätzlich zu den Prüfungen in AGENTS.md:
 
-- Prüfskript `python widgets/karte/pruefen.py` (Schritt 6), nach jeder Änderung an Karte oder `format.js`;
+- Prüfskript `python widgets/karte/pruefen.py`, nach jeder Änderung an Karte oder `format.js`;
   nach Änderungen an `format.js` auch `widgets/wanderung/pruefen.py`.
 - Testseite: `python widgets/karte/testseite.py <ordner>` oder auf GitHub Pages unter `<branch>/karte/`.
-  Kacheln vom lokalen Kachelserver der Wanderung (erfundene Landschaft mit Aufschrift `z/x/y`). Testfälle:
+  Kacheln vom lokalen Kachelserver der Wanderung (erfundene Landschaft mit Aufschrift `z/x/y`). Testfälle aus
+  `widgets/karte/testdaten/faelle.toml`:
 
   | Fall | prüft |
   |---|---|
@@ -356,7 +303,7 @@ Zusätzlich zu den Prüfungen in AGENTS.md:
   | `fester-zoom` | `zoom = 9` statt automatisch |
   | `lang` | lange Texte, lange Wörter, viele Wegpunkte |
 
-- Aussehen gleich wie Version 1.8 (Bildvergleich, Schritt 5); Desktop und Handy, hell und dunkel.
+- Aussehen gleich wie Version 1.8 (Bildvergleich, 12); Desktop und Handy, hell und dunkel.
 - Ohne JavaScript: weder Pille noch Karte noch zusätzlicher Abstand, dafür der Hinweis.
 - Beispielalbum: Stationen und Karte einklappen, Startzustand Desktop (offen) und Handy (zu).
-- Wanderung unverändert (Bildvergleich, Schritt 2).
+- Wanderung unverändert (Bildvergleich, 12).

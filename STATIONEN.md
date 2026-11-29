@@ -138,8 +138,8 @@ Wanderungen bekommen sie, sobald sie Components bzw. angeschlossen sind (WANDERU
   (`album-abschnitt:not(:defined){display:none}` im CSS des Rumpfs), damit kein leerer Abstand im Spaltenlayout
   der Seite entsteht.
 
-Die Karte behält bis zu ihrem eigenen Umbau die Checkbox-Lösung (`klappbar()`), weil sie heute ohne
-JavaScript zu sehen sein muss (G2). Beide Köpfe sehen gleich aus.
+Die Karte behielt bis zu ihrem eigenen Umbau die Checkbox-Lösung (`klappbar()`). Seit Version 1.9 klappt auch
+sie per `<album-abschnitt>`, und `klappbar()` ist entfallen (KARTE.md 10.1).
 
 ## 8. Gemeinsame Teile
 
