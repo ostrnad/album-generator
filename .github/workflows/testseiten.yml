@@ -64,3 +64,7 @@ jobs:
       - name: Raster prüfen
         if: github.event_name == 'push'
         run: python widgets/raster/pruefen.py --ohne-browser
+
+      - name: Gesamtalbum prüfen
+        if: github.event_name == 'push'
+        run: python widgets/album/pruefen.py --ohne-browser

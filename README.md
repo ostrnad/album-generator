@@ -174,7 +174,8 @@ eigene_kennzahlen = false     # optional: true = Kennzahlen selbst berechnen sta
 ## Testseiten der Widgets
 
 `python widgets/testseiten.py <Ordner>` erzeugt für jedes Widget eine Testseite mit synthetischen Testdaten
-(hell/dunkel, Handy- und Desktopbreite, ohne JavaScript) und ein kleines Beispielalbum. Bei jedem Push
+(hell/dunkel, Handy- und Desktopbreite, ohne JavaScript) und ein kleines Beispielalbum. Dazu kommt unter `album/`
+ein Gesamtalbum, das alle Widgets mit synthetischen Daten in einem normalen Album zeigt. Bei jedem Push
 veröffentlicht ein Workflow sie auf GitHub Pages, je Branch in einem eigenen Ordner. Dafür muss Pages in den
 Einstellungen des Repositorys auf den Branch `gh-pages` (Ordner `/`) stehen.
 

@@ -85,7 +85,7 @@ Wie die Vorlage zusammengesetzt wird:
 
 ## Prüfen
 
-Automatisierte Tests gibt es für Wanderung, Stationen, Karte, Raster und Großansicht (Prüfskripte, siehe unten). Jede Änderung so prüfen:
+Automatisierte Tests gibt es für Wanderung, Stationen, Karte, Raster, Großansicht und das Gesamtalbum (Prüfskripte, siehe unten). Jede Änderung so prüfen:
 
 ```
 python -c "import ast; ast.parse(open('fotoalbum.py', encoding='utf-8').read())"
@@ -112,7 +112,8 @@ Wanderungen und, wenn Node mit Playwright da ist, das Widget und das gebaute Alb
 Stationen samt Bau und Abschnitt (STATIONEN.md 15); `python widgets/karte/pruefen.py` die Karte samt Bau und
 den Datumsformaten von Python gegen `format.js` (KARTE.md 15); `python widgets/raster/pruefen.py` `[galerie]`,
 Raster und beide Großansichten (RASTER.md 16); `python widgets/grossansicht/pruefen.py` die Großansicht als
-Component samt Bildvergleich mit dem Album (GROSSANSICHT.md 15). Nach Änderungen an einem Widget oder an den
+Component samt Bildvergleich mit dem Album (GROSSANSICHT.md 15); `python widgets/album/pruefen.py` das
+Gesamtalbum mit allen Widgets von Ende zu Ende (ARCHITEKTUR.md 7.1). Nach Änderungen an einem Widget oder an den
 gemeinsamen Dateien (`zeichnen.js`, `zeitleiste.js`, `format.js`, `knoepfe.js`) alle laufen lassen;
 Exit-Code 1 heißt, eine Prüfung ist fehlgeschlagen. Der Workflow führt bei jedem Push den Python-Teil aus
 (`--ohne-browser`); den Browser-Teil vor dem Push lokal laufen lassen.
