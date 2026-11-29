@@ -60,3 +60,7 @@ jobs:
       - name: Großansicht prüfen
         if: github.event_name == 'push'
         run: python widgets/grossansicht/pruefen.py --ohne-browser
+
+      - name: Raster prüfen
+        if: github.event_name == 'push'
+        run: python widgets/raster/pruefen.py --ohne-browser
