@@ -583,7 +583,7 @@ als ISO-Text; Koordinaten der Route als Web-Mercator-Pixel bei Zoomstufe `welt_z
 | Bilddaten | `vorschau`, `gross` und die Kacheln sind `id`s von `<script>`- oder `<img>`-Elementen der Seite |
 | Farben | `--fg`, `--muted`, `--mat`, `--mat-shadow`, `--btn-bg`, `--btn-fg`, `--nav-bg`, `--nav-shadow`, `--linie`; `--karte-filter` dunkelt das Kartenbild ab (im Album dunkel gesetzt) |
 | Schrift | `--album-schrift`, Standard: die Schrift der Umgebung |
-| Ereignisse | `album-grossansicht` (`bubbles`, `composed`), `detail = {bilder: [{bild, unterschrift}], start}`: alle Fotos der Tour in ihrer Reihenfolge, `start` ist das angeklickte |
+| Ereignisse | `album-grossansicht` (`bubbles`, `composed`), `detail = {bilder: [{bild, vorschau, unterschrift, breite, hoehe}], start}`: alle Fotos der Tour in ihrer Reihenfolge, `start` ist das angeklickte |
 | Zustand | Attribut `aktiv`, sobald das Widget läuft |
 
 Das Passepartout (5) gehört zur Component (`:host`), damit sie auch auf fremden Seiten wie im Album aussieht.
@@ -605,8 +605,8 @@ Das Passepartout (5) gehört zur Component (`:host`), damit sie auch auf fremden
    damit man über der Schiene scrollen kann.
 8. **Datum** im Zeitraum wie SPEC 4 (`4. – 6. August 2026`, mit Leerzeichen); der Entwurf schreibt `4.–6.`.
 9. **Fotos in der Leiste am Handy** als Punkte, wie 8.2 sagt; der Entwurf zeigt dort kleine Kamera-Marken.
-10. **Großansicht:** Ereignis `album-grossansicht` (15.3). Solange die Großansicht keine Component ist, zeigt
-    die Testseite einen einfachen Ersatz.
+10. **Großansicht:** Ereignis `album-grossansicht` (15.3) mit `bild`, `vorschau`, `unterschrift`, `breite` und
+    `hoehe` (GRUNDANSICHT 7.1). Die Testseite benutzt seit Version 1.11 die Component `<album-grossansicht>`.
 11. **Bergfex-Hinweis:** Fehlen Bergfex-Angaben, nennt die Aufbereitung die Etappen, deren Kennzahlen selbst
     berechnet wurden; fehlen nur einzelne Werte, auch deren Namen.
 12. **Start im verborgenen Zustand** (z. B. im zugeklappten Abschnitt am Handy): Solange die Karte keine Größe
@@ -628,7 +628,8 @@ Das Passepartout (5) gehört zur Component (`:host`), damit sie auch auf fremden
   streamen, Element im Abschnitt zwischen Karte und Fotoraster einfügen (5), einklappbar mit Pille; dafür gibt
   es `<album-abschnitt>` (STATIONEN.md 7).
 - Fotos der Tour: Vorschauen aus dem Raster wiederverwenden, eigene Blöcke nur für Fotos außerhalb von
-  `[galerie]` (12); die Großansicht muss auf `album-grossansicht` hören.
+  `[galerie]` (12). Die Großansicht hört schon auf `album-grossansicht` (Version 1.11); `gross` muss dann die `id`
+  des großen Bildes `voll-k` sein (GRUNDANSICHT 4).
 - `cmd_init`: GPX-Dateien zusammenfassen (3.4), Blöcke und Kachel-Schätzung schreiben (3.3); dafür kommen die
   Konstanten `FOTO_ABSTAND_M` und `ETAPPEN_ABSTAND_M` dazu.
 - README.md und SPEC.md um die Schlüssel ergänzen.

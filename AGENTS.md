@@ -6,7 +6,7 @@ der Seite aufbauen, in [DESIGN.md](DESIGN.md). Die geplante Architektur aus Rump
 [ARCHITEKTUR.md](ARCHITEKTUR.md); die Widgets haben eigene Beschreibungen ([PANORAMA.md](PANORAMA.md),
 [WANDERUNG.md](WANDERUNG.md), [STATIONEN.md](STATIONEN.md), [KARTE.md](KARTE.md)); die gemeinsame Grundlage für Raster, Großansicht und `[galerie]` steht in
 [GRUNDANSICHT.md](GRUNDANSICHT.md), Galerie und Raster samt Großansicht ohne JavaScript in
-[RASTER.md](RASTER.md). Lies SPEC.md, bevor du etwas änderst, und DESIGN.md, bevor du
+[RASTER.md](RASTER.md), die Großansicht in [GROSSANSICHT.md](GROSSANSICHT.md). Lies SPEC.md, bevor du etwas änderst, und DESIGN.md, bevor du
 etwas am Aussehen änderst.
 
 ## Wichtig zuerst
@@ -55,10 +55,10 @@ Wie die Vorlage zusammengesetzt wird:
   `format.js` mit Zahlen- und Datumsformaten). `komponenten_js` hängt nur die benutzten an (`KOMPONENTEN_BRAUCHEN` nennt die gemeinsamen Dateien), dazu `UEBERGABE_JS`, das den JSON-Block
   `album-daten` (`%%WIDGETDATEN%%`) per Eigenschaft `daten` an die Elemente mit `data-daten` verteilt.
   Bisher umgesetzt: `panorama`, `stationen`, `karte`, `raster` (in jedem Album), `abschnitt` (einklappbarer
-  Abschnitt, STATIONEN.md 7) und `wanderung` (diese nur auf ihrer Testseite). Die Großansicht mit JavaScript
-  steckt noch in `TEMPLATE` (`.lb`), `CSS` und `JS`; sie hört auf `album-grossansicht` und braucht `format.js`
-  (`RUMPF_BRAUCHT`, RASTER.md 9). Die Großansicht ohne JavaScript (`gross_figur`, Regeln `.gross*`) schreibt der
-  Bau an `%%GROSS%%`.
+  Abschnitt, STATIONEN.md 7), `grossansicht` (in jedem Album mit Fotos, GROSSANSICHT.md) und `wanderung` (diese
+  nur auf ihrer Testseite). Die Großansicht ohne JavaScript (`gross_figur`, Regeln `.gross*`) schreibt der Bau an
+  `%%GROSS%%` in `<album-grossansicht thema>`; mit JavaScript ersetzt die Component sie. Im Rumpf (`JS`) bleiben
+  nur Hell/Dunkel samt dem Ereignis `album-thema` der Großansicht. `knoepfe.js` enthält die gemeinsamen Knopfarten.
 - Alles, was aus der Konfiguration ins HTML geht, läuft durch `html.escape`.
 
 ## Regeln für Änderungen
@@ -85,7 +85,7 @@ Wie die Vorlage zusammengesetzt wird:
 
 ## Prüfen
 
-Automatisierte Tests gibt es bisher nur für Wanderung, Stationen, Karte und Raster (Prüfskripte, siehe unten). Jede Änderung so prüfen:
+Automatisierte Tests gibt es für Wanderung, Stationen, Karte, Raster und Großansicht (Prüfskripte, siehe unten). Jede Änderung so prüfen:
 
 ```
 python -c "import ast; ast.parse(open('fotoalbum.py', encoding='utf-8').read())"
@@ -111,8 +111,9 @@ Prüfskripte: `python widgets/wanderung/pruefen.py` prüft die Aufbereitung der 
 Playwright da ist, das Widget im Browser (WANDERUNG.md 16); `python widgets/stationen/pruefen.py` ebenso die
 Stationen samt Bau und Abschnitt (STATIONEN.md 15); `python widgets/karte/pruefen.py` die Karte samt Bau und
 den Datumsformaten von Python gegen `format.js` (KARTE.md 15); `python widgets/raster/pruefen.py` `[galerie]`,
-Raster und beide Großansichten (RASTER.md 16). Nach Änderungen an einem Widget oder an den
-gemeinsamen Dateien (`zeichnen.js`, `zeitleiste.js`, `format.js`) alle laufen lassen;
+Raster und beide Großansichten (RASTER.md 16); `python widgets/grossansicht/pruefen.py` die Großansicht als
+Component samt Bildvergleich mit dem Album (GROSSANSICHT.md 15). Nach Änderungen an einem Widget oder an den
+gemeinsamen Dateien (`zeichnen.js`, `zeitleiste.js`, `format.js`, `knoepfe.js`) alle laufen lassen;
 Exit-Code 1 heißt, eine Prüfung ist fehlgeschlagen. Der Workflow führt bei jedem Push den Python-Teil aus
 (`--ohne-browser`); den Browser-Teil vor dem Push lokal laufen lassen.
 
