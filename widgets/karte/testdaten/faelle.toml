@@ -1,0 +1,162 @@
+# Testfälle der Karte (KARTE.md 15). Synthetisch; die Testseite und das Prüfskript lesen diese Datei.
+# Jeder [[fall]] enthält eine Tabelle [fall.karte] und [[fall.wegpunkt]]-Blöcke genau wie [karte] und [[wegpunkt]]
+# in der album.toml. Die Kacheln liefert der lokale Kachelserver der Wanderung (die Testseite setzt 'kacheln').
+
+[[fall]]
+name = "route"
+beschreibung = "Mehrere Wegpunkte als Route, mit Text und Datum: Liste, Marken anklickbar"
+
+  [[fall.wegpunkt]]
+  text = "Ankunft am Bahnhof"
+  datum = 2026-08-04
+  lat = 47.262
+  lon = 11.392
+
+  [[fall.wegpunkt]]
+  text = "Hütte am Grat"
+  datum = 2026-08-05
+  lat = 47.291
+  lon = 11.431
+
+  [[fall.wegpunkt]]
+  datum = 2026-08-05
+  lat = 47.305
+  lon = 11.478
+
+  [[fall.wegpunkt]]
+  text = "Abstieg ins Tal"
+  lat = 47.271
+  lon = 11.502
+
+[[fall]]
+name = "punkte"
+beschreibung = "art = \"punkte\": keine Linie"
+
+  [fall.karte]
+  art = "punkte"
+
+  [[fall.wegpunkt]]
+  text = "See"
+  lat = 47.262
+  lon = 11.392
+
+  [[fall.wegpunkt]]
+  text = "Dorf"
+  lat = 47.291
+  lon = 11.431
+
+  [[fall.wegpunkt]]
+  text = "Gipfel"
+  lat = 47.305
+  lon = 11.478
+
+[[fall]]
+name = "einer"
+beschreibung = "Ein Wegpunkt: Zoomstufe 12, keine Linie"
+
+  [[fall.wegpunkt]]
+  text = "Ferienwohnung"
+  datum = 2026-08-04
+  lat = 47.27
+  lon = 11.40
+
+[[fall]]
+name = "nah"
+beschreibung = "Wegpunkte 2 und 4 fast an derselben Stelle: gemeinsame Marke „2 · 4“"
+
+  [[fall.wegpunkt]]
+  text = "Start"
+  lat = 47.262
+  lon = 11.392
+
+  [[fall.wegpunkt]]
+  text = "Unterkunft, erster Besuch"
+  lat = 47.291
+  lon = 11.431
+
+  [[fall.wegpunkt]]
+  text = "Ausflug"
+  lat = 47.305
+  lon = 11.478
+
+  [[fall.wegpunkt]]
+  text = "Unterkunft, zweiter Besuch"
+  lat = 47.2912
+  lon = 11.4313
+
+[[fall]]
+name = "ohne-liste"
+beschreibung = "Weder Text noch Datum: keine Liste, Marken nicht anklickbar"
+
+  [[fall.wegpunkt]]
+  lat = 47.262
+  lon = 11.392
+
+  [[fall.wegpunkt]]
+  lat = 47.291
+  lon = 11.431
+
+[[fall]]
+name = "fester-zoom"
+beschreibung = "zoom = 9 statt automatisch"
+
+  [fall.karte]
+  zoom = 9
+
+  [[fall.wegpunkt]]
+  text = "Innsbruck"
+  lat = 47.262
+  lon = 11.392
+
+  [[fall.wegpunkt]]
+  text = "Hall"
+  lat = 47.283
+  lon = 11.507
+
+[[fall]]
+name = "lang"
+beschreibung = "Lange Texte, lange Wörter, Sonderzeichen, viele Wegpunkte"
+
+  [[fall.wegpunkt]]
+  text = "Anreise mit dem Zug über München und Innsbruck, dann weiter mit dem Bus bis ins Tal"
+  datum = 2026-08-01
+  lat = 47.20
+  lon = 11.30
+
+  [[fall.wegpunkt]]
+  text = "Donaudampfschifffahrtsgesellschaftskapitänsmützenabzeichen"
+  datum = 2026-08-02
+  lat = 47.24
+  lon = 11.36
+
+  [[fall.wegpunkt]]
+  text = "Sonderzeichen & \"Anführungszeichen\" <b>kein HTML</b>"
+  lat = 47.28
+  lon = 11.33
+
+  [[fall.wegpunkt]]
+  text = "Wegpunkt vier"
+  lat = 47.31
+  lon = 11.41
+
+  [[fall.wegpunkt]]
+  text = "Wegpunkt fünf"
+  datum = 2026-08-05
+  lat = 47.33
+  lon = 11.47
+
+  [[fall.wegpunkt]]
+  text = "Wegpunkt sechs"
+  lat = 47.29
+  lon = 11.52
+
+  [[fall.wegpunkt]]
+  text = "Wegpunkt sieben"
+  lat = 47.25
+  lon = 11.49
+
+  [[fall.wegpunkt]]
+  text = "Wegpunkt acht"
+  datum = 2026-08-08
+  lat = 47.22
+  lon = 11.43

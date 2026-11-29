@@ -1346,7 +1346,8 @@ def widget_daten_json(widget_daten: dict) -> str:
 
 
 # Gemeinsame Hilfen aus widgets/gemeinsam/, die eine Component außer einbettung.js braucht
-KOMPONENTEN_BRAUCHEN = {"stationen": ["symbole", "zeichnen", "zeitleiste"],
+KOMPONENTEN_BRAUCHEN = {"karte": ["format", "zeichnen"],
+                        "stationen": ["symbole", "zeichnen", "zeitleiste"],
                         "wanderung": ["format", "symbole", "zeichnen", "zeitleiste"]}
 
 
