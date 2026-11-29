@@ -5,7 +5,7 @@ CSS und JavaScript sind eingebettet; neben der HTML-Datei gibt es keine weiteren
 
 Ausgelegt auf etwa 30–40 Bilder pro Album, für Desktop und Handy, mit hellem und dunklem Design.
 
-Stand: Version `1.9`.
+Stand: Version `1.10`.
 
 ## Voraussetzungen
 
@@ -69,6 +69,12 @@ datei = "IMG_0042.HEIC"
 panorama = true               # schwenkbares, entzerrtes Panorama über die volle Breite
 panorama_bildwinkel = 54.3    # von init aus EXIF berechnet; fehlt die Zeile, gilt EXIF, sonst [einstellungen]
 
+[galerie]                     # optional: Fotos des Rasters und ihre Reihenfolge
+bilder = [
+  "IMG_0042.HEIC",
+  { bild = "IMG_0001.HEIC", unterschrift = "Andere Unterschrift im Raster" },
+]
+
 [[station]]                   # optional: Zeitleiste zwischen Kopf und Karte
 name = "Ferienwohnung"        # frei, z. B. "Tag 1" oder ein Datum
 text = "Dorfstraße 1 in Musterdorf"
@@ -92,7 +98,12 @@ lat = 54.69250                # Pflicht
 lon = 8.56780                 # Pflicht
 ```
 
-- Die Reihenfolge der `[[bild]]`-Blöcke ist die Reihenfolge im Album; ein gelöschter Block lässt das Bild weg.
+- Ohne `[galerie]` ist die Reihenfolge der `[[bild]]`-Blöcke die Reihenfolge im Album; ein gelöschter Block
+  lässt das Bild weg.
+- Mit `[galerie]` stehen nur die dort genannten Bilder im Raster, in der Reihenfolge von `bilder`. Ein Eintrag
+  ist der Dateiname, genau wie bei `datei`, oder eine Tabelle mit `bild` und `unterschrift`, wenn die
+  Unterschrift im Raster anders sein soll (auch `""`, um sie wegzulassen). Bilder, die dort fehlen, werden nicht
+  eingebettet; `build` nennt sie. Einzelheiten in [RASTER.md](RASTER.md).
 - Der Untertitel darf mehrzeilig sein: `untertitel = "Erste Zeile\nZweite Zeile"` oder als TOML-Block in
   drei Anführungszeichen. Zeilenumbrüche werden übernommen.
 - Datumsangaben gehen als TOML-Datum (`2026-07-12`) oder als Text (`"12.07.2026"`).

@@ -44,7 +44,7 @@ try:
 except ModuleNotFoundError:
     HEIF_OK = False
 
-VERSION = "1.9"
+VERSION = "1.10"
 CONFIG_NAME = "album.toml"
 JPEG_EXT = {".jpg", ".jpeg"}
 HEIC_EXT = {".heic", ".heif"}
@@ -284,6 +284,18 @@ def cmd_init(args) -> None:
                 z.append("# Keine Brennweite in den EXIF-Daten; es gilt panorama_bildwinkel aus [einstellungen]. Bei Bedarf hier setzen:")
                 z.append(f"# panorama_bildwinkel = {DEFAULTS['panorama_bildwinkel']:g}")
     z.append("")
+    z.append("# ── Galerie (optional) ──")
+    z.append("# Ohne [galerie] zeigt das Raster alle [[bild]] in der Reihenfolge oben. Mit [galerie] stehen nur die hier")
+    z.append("# genannten Bilder im Raster, in dieser Reihenfolge; ein Eintrag ist der Dateiname wie bei 'datei' oder")
+    z.append('# { bild = "…", unterschrift = "…" }, wenn die Unterschrift im Raster anders sein soll.')
+    z.append("# Bilder, die hier fehlen, werden nicht eingebettet. Zum Aktivieren die # entfernen.")
+    z.append("# [galerie]")
+    z.append("# bilder = [")
+    z.append(f"#   {toml_str(infos[0][0].name)},")
+    if len(infos) > 1:
+        z.append(f'#   {{ bild = {toml_str(infos[1][0].name)}, unterschrift = "Andere Unterschrift im Raster" }},')
+    z.append("# ]")
+    z.append("")
     z.append("# ── Stationen (optional) ──")
     z.append("# Zeitleiste zwischen Kopf und Karte, z. B. was an welchem Tag unternommen wurde. Ein Block pro Eintrag,")
     z.append("# Reihenfolge wie hier. 'name' und 'text' sind frei; mindestens eines von beiden muss gefüllt sein.")
@@ -510,6 +522,67 @@ def stationen_daten(cfg: dict) -> dict | None:
 # Noch nicht an die album.toml angeschlossen: cmd_build und cmd_init rufen das nicht auf. Benutzt wird es bisher
 # nur von der Testseite (widgets/wanderung/testseite.py). wanderung_daten() erwartet einen [[wanderung]]-Block
 # so, wie tomllib ihn liefert, und erzeugt den Ausschnitt für den JSON-Block (Datenformat: WANDERUNG.md 15).
+
+GALERIE_SCHLUESSEL = {"bilder"}
+GALERIE_EINTRAG_SCHLUESSEL = {"bild", "unterschrift"}
+
+
+def galerie_lesen(cfg: dict, eintraege: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Die Galerie: Fotos des Rasters in ihrer Reihenfolge, je mit Bild und geltender Unterschrift (RASTER.md 3).
+
+    Liefert die Galerie und die [[bild]], auf die nichts verweist. Ohne [galerie] sind es alle [[bild]] (G6).
+    """
+    if "galerie" not in cfg:
+        return [{"bild": e, "unterschrift": e["unterschrift"]} for e in eintraege], []
+    g = cfg["galerie"]
+    if not isinstance(g, dict):
+        fehler("'galerie' muss eine Tabelle sein: [galerie] mit bilder = [ … ].")
+    for k in g:
+        if k not in GALERIE_SCHLUESSEL:
+            fehler(f"[galerie]: unbekannter Schlüssel '{k}'. Erlaubt ist nur 'bilder'.")
+    bilder = g.get("bilder")
+    if not isinstance(bilder, list) or not bilder:
+        fehler("[galerie]: 'bilder' fehlt oder ist leer. Bitte die Fotos des Rasters eintragen oder [galerie] "
+               "entfernen (dann zeigt das Raster alle [[bild]]).")
+    nach_name: dict[str, list[int]] = {}
+    for nr, e in enumerate(eintraege, 1):
+        nach_name.setdefault(e["datei"], []).append(nr)
+    galerie, gesehen = [], {}
+    for n, v in enumerate(bilder, 1):
+        unterschrift = None
+        if isinstance(v, str):
+            name = v.strip()
+        elif isinstance(v, dict):
+            for k in v:
+                if k not in GALERIE_EINTRAG_SCHLUESSEL:
+                    fehler(f"[galerie] Eintrag {n}: unbekannter Schlüssel '{k}'. Erlaubt: bild, unterschrift.")
+            for k in ("bild", "unterschrift"):
+                if k in v and not isinstance(v[k], str):
+                    fehler(f"[galerie] Eintrag {n}: '{k}' muss Text sein.")
+            name = v.get("bild", "").strip()
+            if not name:
+                fehler(f"[galerie] Eintrag {n}: 'bild' fehlt.")
+            if "unterschrift" in v:
+                unterschrift = v["unterschrift"].strip()   # gilt auch leer (RASTER.md Entscheidung 4)
+        else:
+            name = ""
+        if not name:
+            fehler(f'[galerie] Eintrag {n}: erwartet einen Dateinamen oder {{ bild = "…", unterschrift = "…" }}.')
+        if name not in nach_name:
+            fehler(f"[galerie] Eintrag {n}: '{name}' gibt es in keinem [[bild]]. "
+                   "Der Name muss genau wie bei 'datei' geschrieben sein.")
+        if name in gesehen:
+            fehler(f"[galerie]: '{name}' steht zweimal in 'bilder' (Eintrag {gesehen[name]} und {n}).")
+        if len(nach_name[name]) > 1:
+            fehler(f"'{name}' steht mehrfach als 'datei' in [[bild]] (Bild "
+                   + " und ".join(map(str, nach_name[name])) + "), [galerie] verweist darauf. "
+                   "Bitte einen der Blöcke entfernen.")
+        gesehen[name] = n
+        e = eintraege[nach_name[name][0] - 1]
+        galerie.append({"bild": e, "unterschrift": e["unterschrift"] if unterschrift is None else unterschrift})
+    verwiesen = {id(x["bild"]) for x in galerie}
+    return galerie, [e for e in eintraege if id(e) not in verwiesen]
+
 
 WANDERUNG_DEFAULTS = {
     "titel": "",
@@ -1104,6 +1177,7 @@ def cmd_build(args) -> None:
             fehler("Für HEIC-Bilder wird pillow-heif gebraucht:  pip install pillow-heif")
         eintraege.append({
             "pfad": pfad,
+            "datei": name,
             "unterschrift": str(b.get("unterschrift", "")).strip(),
             "datum": als_datum(b.get("datum"), f"Bild {i} ({name})"),
             "panorama": b.get("panorama") is True,
@@ -1121,12 +1195,18 @@ def cmd_build(args) -> None:
         if isinstance(bw, bool) or not isinstance(bw, (int, float)) or not 10 <= bw <= 150:
             fehler(f"Bild {i} ({name}): panorama_bildwinkel muss zwischen 10 und 150 Grad liegen.")
 
+    galerie, uebrig = galerie_lesen(cfg, eintraege)
+    if uebrig:
+        print(f"Hinweis: {len(uebrig)} Bild{'' if len(uebrig) == 1 else 'er'} "
+              f"{'steht' if len(uebrig) == 1 else 'stehen'} nicht in [galerie] und "
+              f"{'wird' if len(uebrig) == 1 else 'werden'} nicht eingebettet: " + ", ".join(e["datei"] for e in uebrig))
+    verarbeiten = [x["bild"] for x in galerie]   # jedes verwiesene Bild genau einmal (RASTER.md 4.1)
     stationen = stationen_daten(cfg)
     karte = karte_daten(cfg)
 
     ausgabe = Path(args.ausgabe).expanduser() if args.ausgabe else basis / str(cfg.get("ausgabe") or "album.html")
 
-    print(f"Verarbeite {len(eintraege)} Bilder …")
+    print(f"Verarbeite {len(verarbeiten)} Bilder …")
     fertig = 0
 
     def arbeit(e):
@@ -1136,11 +1216,11 @@ def cmd_build(args) -> None:
         except Exception as ex:
             raise RuntimeError(f"{e['pfad'].name}: {ex}") from ex
         fertig += 1
-        print(f"  [{fertig}/{len(eintraege)}] {e['pfad'].name}")
+        print(f"  [{fertig}/{len(verarbeiten)}] {e['pfad'].name}")
 
     try:
         with ThreadPoolExecutor(max_workers=4) as pool:
-            list(pool.map(arbeit, eintraege))
+            list(pool.map(arbeit, verarbeiten))
     except RuntimeError as ex:
         fehler(f"Bild konnte nicht verarbeitet werden – {ex}")
 
@@ -1164,13 +1244,14 @@ def cmd_build(args) -> None:
         komponenten += [k for k in ("abschnitt", "karte") if k not in komponenten]
         fehlt_ohne_js.append("die Karte")
         karte_html = '<album-abschnitt titel="Karte"><album-karte data-daten="karte"></album-karte></album-abschnitt>'
-    i = -1
-    for nr, e in enumerate(eintraege):
+    i, k = -1, 0
+    for nr, g in enumerate(galerie):
+        e, unterschrift = g["bild"], g["unterschrift"]
         w, h = e["w"], e["h"]
         if e["panorama"]:
-            k = sum(1 for x in eintraege[:nr] if x["panorama"]) + 1
+            k += 1
             figuren.append(panorama_figur(f"panorama-{k}", e["vorschau"], e["vw"], e["vh"],
-                                          e["unterschrift"] or f"Panorama {nr + 1}", e["unterschrift"]))
+                                          unterschrift or f"Panorama {nr + 1}", unterschrift))
             daten.append(eingebettet(f"pano-{k}", e["pano"]))
             widget_daten[f"panorama-{k}"] = {"version": 1, "bild": f"pano-{k}", "breite": w, "hoehe": h,
                                              "bildwinkel": float(e["bildwinkel"])}
@@ -1181,8 +1262,8 @@ def cmd_build(args) -> None:
         breite = 100 if w >= h else round(100 * w / h, 2)   # Bild sitzt mittig im quadratischen Passepartout
         dateiname = e["pfad"].stem + ".jpg"
         bdatum = datum_text(e["datum"]) if (e["datum"] and ein["bilddatum_anzeigen"]) else ""
-        alt = e["unterschrift"] or f"Foto {nr + 1}"
-        cap = f'<figcaption>{esc(e["unterschrift"])}</figcaption>' if e["unterschrift"] else ""
+        alt = unterschrift or f"Foto {nr + 1}"
+        cap = f'<figcaption>{esc(unterschrift)}</figcaption>' if unterschrift else ""
         figuren.append(
             f'<figure class="foto" data-i="{i}" data-w="{w}" data-h="{h}" '
             f'data-name="{esc(dateiname, quote=True)}" data-date="{esc(bdatum, quote=True)}">'
@@ -1199,7 +1280,7 @@ def cmd_build(args) -> None:
         kopf += f'<p class="sub">{esc(untertitel)}</p>'
     if album_datum:
         kopf += f'<p class="datum"><span>{esc(album_datum)}</span></p>'
-    n = len(eintraege)
+    n = len(galerie)
     anzahl = f"{n} Foto" + ("" if n == 1 else "s")
 
     seite = (TEMPLATE
