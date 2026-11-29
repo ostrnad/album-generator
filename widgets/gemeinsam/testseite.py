@@ -114,15 +114,16 @@ def schreiben(ausgabe: Path, titel: str, einleitung: str, faelle: list[dict], ko
               extra_links: str = "") -> Path:
     """Schreibt Fallseiten und Übersicht nach ausgabe.
 
-    Ein Fall ist ein dict mit name, beschreibung, inhalt (HTML im Raster), widget_daten, bloecke.
+    Ein Fall ist ein dict mit name, beschreibung, inhalt (HTML im Raster), widget_daten, bloecke; oder mit name,
+    beschreibung und seiten = {"light": html, "dark": html}, wenn der Fall eine fertige Seite ist (z. B. ein Album).
     """
     ausgabe.mkdir(parents=True, exist_ok=True)
     abschnitte = []
     for f in faelle:
         for thema in ("light", "dark"):
-            (ausgabe / f"{f['name']}-{thema}.html").write_text(
-                fallseite(f"{titel}: {f['name']}", f["inhalt"], f["widget_daten"], f["bloecke"], komponenten, thema),
-                encoding="utf-8")
+            seite = f["seiten"][thema] if "seiten" in f else \
+                fallseite(f"{titel}: {f['name']}", f["inhalt"], f["widget_daten"], f["bloecke"], komponenten, thema)
+            (ausgabe / f"{f['name']}-{thema}.html").write_text(seite, encoding="utf-8")
         ansichten = []
         for name, breite, hoehe in BREITEN:
             ansichten.append(f'<div class="ansicht"><h3>{name} ({breite} px)</h3><div class="rahmen">'

@@ -1,0 +1,80 @@
+# Testfälle für Raster, Galerie und Großansicht ohne JavaScript (RASTER.md 16).
+# Jeder Fall ist ein kleines Album. Die Fotos foto-N.jpg erzeugt erzeugen.foto() aus
+# widgets/wanderung/testdaten/erzeugen.py (Formate wechseln mit N), panorama.jpg der Erzeuger des Panoramas.
+# Je Fall: bild = [[bild]]-Blöcke, optional galerie = bilder aus [galerie], einstellungen = [einstellungen].
+
+[[fall]]
+name = "beispiel"
+beschreibung = "Quer-, Hoch- und Quadratformat mit Unterschriften und Datum, ohne [galerie]"
+bild = [
+  { datei = "foto-1.jpg", unterschrift = "Erstes Foto, quer", datum = 2026-07-12 },
+  { datei = "foto-2.jpg", unterschrift = "Zweites Foto, hoch", datum = 2026-07-13 },
+  { datei = "foto-3.jpg", unterschrift = "Drittes Foto, quadratisch", datum = 2026-07-14 },
+  { datei = "foto-4.jpg", unterschrift = "Viertes Foto", datum = 2026-07-15 },
+  { datei = "foto-5.jpg", datum = 2026-07-16 },
+  { datei = "foto-6.jpg", unterschrift = "Sechstes Foto, breit" },
+]
+
+[[fall]]
+name = "galerie"
+beschreibung = "[galerie] mit anderer Reihenfolge, eigener und leerer Unterschrift; foto-4 ist nicht verwiesen"
+bild = [
+  { datei = "foto-1.jpg", unterschrift = "Unterschrift am Bild 1", datum = 2026-07-12 },
+  { datei = "foto-2.jpg", unterschrift = "Unterschrift am Bild 2", datum = 2026-07-13 },
+  { datei = "foto-3.jpg", unterschrift = "Unterschrift am Bild 3", datum = 2026-07-14 },
+  { datei = "foto-4.jpg", unterschrift = "Nicht in der Galerie" },
+  { datei = "foto-5.jpg", unterschrift = "Unterschrift am Bild 5", datum = 2026-07-16 },
+]
+galerie = [
+  "foto-3.jpg",
+  { bild = "foto-1.jpg", unterschrift = "Unterschrift aus der Galerie" },
+  { bild = "foto-5.jpg", unterschrift = "" },
+  "foto-2.jpg",
+]
+
+[[fall]]
+name = "mit-panorama"
+beschreibung = "Panorama zwischen Fotos: kein Link, Blättern überspringt es"
+bild = [
+  { datei = "foto-1.jpg", unterschrift = "Vor dem Panorama", datum = 2026-07-12 },
+  { datei = "foto-2.jpg", unterschrift = "Direkt vor dem Panorama", datum = 2026-07-12 },
+  { datei = "panorama.jpg", unterschrift = "Panorama über 180 Grad", panorama = true, panorama_bildwinkel = 54 },
+  { datei = "foto-3.jpg", unterschrift = "Direkt nach dem Panorama", datum = 2026-07-13 },
+  { datei = "foto-4.jpg", unterschrift = "Letztes Foto", datum = 2026-07-14 },
+]
+
+[[fall]]
+name = "eines"
+beschreibung = "ein einziges Foto: in der Großansicht weder „zurück“ noch „weiter“"
+bild = [
+  { datei = "foto-3.jpg", unterschrift = "Das einzige Foto", datum = 2026-07-14 },
+]
+
+[[fall]]
+name = "ohne-text"
+beschreibung = "ohne Unterschriften, bilddatum_anzeigen = false: alt „Foto k“, kein Datum"
+einstellungen = { bilddatum_anzeigen = false }
+bild = [
+  { datei = "foto-1.jpg", datum = 2026-07-12 },
+  { datei = "foto-2.jpg", datum = 2026-07-13 },
+  { datei = "foto-3.jpg", datum = 2026-07-14 },
+  { datei = "foto-4.jpg" },
+]
+
+[[fall]]
+name = "lang"
+beschreibung = "lange Unterschriften, lange Wörter, viele Fotos"
+bild = [
+  { datei = "foto-1.jpg", unterschrift = "Eine sehr lange Unterschrift, die in der Großansicht und im Raster über mehrere Zeilen umbricht und trotzdem mittig bleibt", datum = 2026-07-12 },
+  { datei = "foto-2.jpg", unterschrift = "Donaudampfschifffahrtsgesellschaftskapitänsmützenabzeichenhersteller", datum = 2026-07-13 },
+  { datei = "foto-3.jpg", unterschrift = "Kurz" },
+  { datei = "foto-4.jpg", unterschrift = "Noch ein Foto mit einer mittellangen Unterschrift", datum = 2026-07-15 },
+  { datei = "foto-5.jpg", unterschrift = "Fünf" },
+  { datei = "foto-6.jpg", unterschrift = "Sechs", datum = 2026-07-17 },
+  { datei = "foto-7.jpg", unterschrift = "Sieben" },
+  { datei = "foto-8.jpg", unterschrift = "Acht", datum = 2026-07-19 },
+  { datei = "foto-9.jpg", unterschrift = "Neun" },
+  { datei = "foto-10.jpg", unterschrift = "Zehn", datum = 2026-07-21 },
+  { datei = "foto-11.jpg", unterschrift = "Elf" },
+  { datei = "foto-12.jpg", unterschrift = "Zwölf: Ende des Albums", datum = 2026-07-23 },
+]
