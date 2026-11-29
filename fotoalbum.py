@@ -44,7 +44,7 @@ try:
 except ModuleNotFoundError:
     HEIF_OK = False
 
-VERSION = "1.8"
+VERSION = "1.9"
 CONFIG_NAME = "album.toml"
 JPEG_EXT = {".jpg", ".jpeg"}
 HEIC_EXT = {".heic", ".heif"}
@@ -439,10 +439,6 @@ def karte_rendern(punkte: list[tuple[float, float]], kcfg: dict,
     return base64.b64encode(buf.getvalue()).decode("ascii"), [(x - x0, y - y0) for x, y in xy]
 
 
-def wp_titel(w: dict, i: int) -> str:
-    return " – ".join(t for t in (w["text"], datum_text(w["datum"]) if w["datum"] else "") if t) or f"Wegpunkt {i}"
-
-
 def karte_daten(cfg: dict, zwischenspeicher: bool = True) -> tuple[dict, str] | None:
     """Liest und prüft [karte] und [[wegpunkt]], lädt das Kartenbild und liefert den Ausschnitt für den
     JSON-Block (KARTE.md 4.1) samt Kartenbild als Base64; None, wenn keine Karte gewünscht ist."""
@@ -492,90 +488,6 @@ def karte_daten(cfg: dict, zwischenspeicher: bool = True) -> tuple[dict, str] | 
     daten = {"version": 1, "bild": "karte-1", "breite": KARTE_W, "hoehe": KARTE_H, "quelle": kcfg["quelle"],
              "route": kcfg["art"] == "route" and len(wps) > 1, "wegpunkte": wegpunkte, "marken": marken}
     return daten, b64
-
-
-def karte_html(cfg: dict) -> str:
-    """Liest [karte] und [[wegpunkt]] und liefert den HTML-Abschnitt (leer, wenn keine Karte gewünscht)."""
-    esc = html.escape
-    kcfg = dict(KARTE_DEFAULTS)
-    for k, v in (cfg.get("karte") or {}).items():
-        if k not in KARTE_DEFAULTS:
-            fehler(f"Unbekannte Einstellung in [karte]: {k}")
-        if type(v) is not type(KARTE_DEFAULTS[k]):
-            fehler(f"[karte] {k}: unerwarteter Wert {v!r}")
-        kcfg[k] = v
-    roh = cfg.get("wegpunkt") or []
-    if not kcfg["anzeigen"] or not roh:
-        return ""
-    if kcfg["art"] not in ("route", "punkte"):
-        fehler('[karte] art muss "route" oder "punkte" sein.')
-    if kcfg["zoom"] and not 2 <= kcfg["zoom"] <= 18:
-        fehler("[karte] zoom muss 0 (automatisch) oder 2 bis 18 sein.")
-    wps = []
-    for i, w in enumerate(roh, 1):
-        lat, lon = w.get("lat"), w.get("lon")
-        if isinstance(lat, bool) or isinstance(lon, bool) or not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)):
-            fehler(f"Wegpunkt {i}: 'lat' und 'lon' müssen Zahlen sein (z. B. lat = 54.69260).")
-        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
-            fehler(f"Wegpunkt {i}: Koordinaten außerhalb des gültigen Bereichs (lat {lat}, lon {lon}).")
-        wps.append({"lat": float(lat), "lon": float(lon), "text": str(w.get("text", "")).strip(),
-                    "datum": als_datum(w.get("datum"), f"Wegpunkt {i}")})
-    try:
-        b64, pos = karte_rendern([(w["lat"], w["lon"]) for w in wps], kcfg)
-    except Exception as ex:
-        fehler(f"Die Karte konnte nicht geladen werden ({ex}).\n"
-               "        Internetverbindung prüfen oder die Karte mit 'anzeigen = false' unter [karte] abschalten.")
-
-    route = kcfg["art"] == "route" and len(wps) > 1
-    linie = ""
-    if route:
-        pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in pos)
-        linie = (f'<svg viewBox="0 0 {KARTE_W} {KARTE_H}" preserveAspectRatio="none" aria-hidden="true">'
-                 f'<polyline class="route-rand" points="{pts}"/><polyline class="route" points="{pts}"/></svg>')
-    hat_liste = any(w["text"] or w["datum"] for w in wps)
-    # Wegpunkte, die auf der Karte (fast) aufeinanderliegen, teilen sich eine Markierung: „2 · 4“
-    gruppen: list[dict] = []
-    for i, (w, (x, y)) in enumerate(zip(wps, pos), 1):
-        for g in gruppen:
-            if math.hypot(g["x"] - x, g["y"] - y) < 40:
-                g["nr"].append(i)
-                g["titel"].append(wp_titel(w, i))
-                break
-        else:
-            gruppen.append({"x": x, "y": y, "nr": [i], "titel": [wp_titel(w, i)]})
-    pins, liste = [], []
-    for g in gruppen:
-        stil = f'style="left:{g["x"] / KARTE_W * 100:.2f}%;top:{g["y"] / KARTE_H * 100:.2f}%"'
-        nr = " · ".join(str(k) for k in g["nr"])
-        titel = "; ".join(f"{k}: {t}" for k, t in zip(g["nr"], g["titel"]))
-        if hat_liste:
-            pins.append(f'<a class="pin" href="#wegpunkt-{g["nr"][0]}" {stil} title="{esc(titel, quote=True)}" '
-                        f'aria-label="Wegpunkt {esc(titel, quote=True)}">{nr}</a>')
-        else:
-            pins.append(f'<span class="pin" {stil}>{nr}</span>')
-    for i, w in enumerate(wps, 1):
-        text = f'<span class="wp-text">{esc(w["text"])}</span>' if w["text"] else ""
-        datum = f'<span class="wp-datum">{esc(datum_text(w["datum"]))}</span>' if w["datum"] else ""
-        liste.append(f'<li id="wegpunkt-{i}"><span class="wp-nr" aria-hidden="true">{i}</span><span class="wp-info">{text}{datum}</span></li>')
-    name = "Karte mit Route" if route else "Karte mit Wegpunkten"
-    out = (f'<section class="karte" aria-label="{name}"><div class="karte-bild">'
-           f'<img alt="{name}" width="{KARTE_W}" height="{KARTE_H}" src="data:image/jpeg;base64,{b64}">'
-           f'{linie}{"".join(pins)}<span class="quelle">{esc(kcfg["quelle"])}</span></div>')
-    if hat_liste:
-        out += f'<ol class="wegpunkte">{"".join(liste)}</ol>'
-    return out + "</section>"
-
-
-def klappbar(kennung: str, titel: str, inhalt: str) -> str:
-    """Einklappbarer Abschnitt ohne JavaScript: am Desktop standardmäßig offen, am Handy standardmäßig zu.
-
-    Trick: Eine unsichtbare Checkbox, deren Bedeutung je Bildschirmbreite umgekehrt ist (siehe CSS .klapp).
-    """
-    pfeil = ('<svg aria-hidden="true" class="klapp-pfeil" width="16" height="16" viewBox="0 0 24 24" fill="none" '
-             'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>')
-    return (f'<section class="klapp"><input type="checkbox" class="klapp-box" id="klapp-{kennung}">'
-            f'<label class="klapp-kopf" for="klapp-{kennung}"><span>{html.escape(titel)}</span>{pfeil}</label>'
-            f'<div class="klapp-inhalt">{inhalt}</div></section>')
 
 
 def stationen_daten(cfg: dict) -> dict | None:
@@ -1210,9 +1122,7 @@ def cmd_build(args) -> None:
             fehler(f"Bild {i} ({name}): panorama_bildwinkel muss zwischen 10 und 150 Grad liegen.")
 
     stationen = stationen_daten(cfg)
-    karte = karte_html(cfg)
-    if karte:
-        karte = klappbar("karte", "Karte", karte)
+    karte = karte_daten(cfg)
 
     ausgabe = Path(args.ausgabe).expanduser() if args.ausgabe else basis / str(cfg.get("ausgabe") or "album.html")
 
@@ -1247,6 +1157,13 @@ def cmd_build(args) -> None:
         fehlt_ohne_js.append("die Stationen")
         stationen_html = ('<album-abschnitt titel="Stationen"><album-stationen data-daten="stationen">'
                           '</album-stationen></album-abschnitt>')
+    karte_html = ""
+    if karte:
+        widget_daten["karte"] = karte[0]
+        daten.append(eingebettet(karte[0]["bild"], karte[1]))
+        komponenten += [k for k in ("abschnitt", "karte") if k not in komponenten]
+        fehlt_ohne_js.append("die Karte")
+        karte_html = '<album-abschnitt titel="Karte"><album-karte data-daten="karte"></album-karte></album-abschnitt>'
     i = -1
     for nr, e in enumerate(eintraege):
         w, h = e["w"], e["h"]
@@ -1295,7 +1212,7 @@ def cmd_build(args) -> None:
              .replace("%%KOPF%%", kopf)
              .replace("%%HINWEIS%%", hinweis_ohne_js(fehlt_ohne_js))
              .replace("%%STATIONEN%%", stationen_html)
-             .replace("%%KARTE%%", karte)
+             .replace("%%KARTE%%", karte_html)
              .replace("%%ANZAHL%%", anzahl))
     vor, nach = seite.split("%%FOTOS%%")
     mitte, ende = nach.split("%%DATEN%%")
@@ -1388,8 +1305,7 @@ DARK_VARS = ("--bg:#161C18;--fg:#E6ECE7;--muted:#A9B5AC;--mat:#242C27;--mat-shad
 
 
 def dark_css(sel: str) -> str:
-    return (f"{sel}{{{DARK_VARS}}}{sel} .i-sun{{display:block}}{sel} .i-moon{{display:none}}"
-            f"{sel} .karte-bild>img{{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.88)}}")
+    return f"{sel}{{{DARK_VARS}}}{sel} .i-sun{{display:block}}{sel} .i-moon{{display:none}}"
 
 
 CSS = r"""
@@ -1427,33 +1343,9 @@ album-panorama{display:block;position:relative;overflow:hidden;background:rgba(1
 album-panorama>img{display:block;width:100%;height:auto}
 figcaption{font-size:15px;color:var(--muted);text-align:center;text-wrap:balance;overflow-wrap:anywhere}
 footer{font-size:15px;color:var(--muted);text-align:center}
-.klapp{display:flex;flex-direction:column;align-items:center;gap:28px}
-.klapp-box{position:absolute;opacity:0;pointer-events:none}
-.klapp-kopf{height:44px;padding:0 14px 0 18px;display:inline-flex;align-items:center;gap:8px;font-size:15px;color:var(--muted);border:1px solid var(--muted);border-radius:999px;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-.klapp-inhalt{width:100%}
-.klapp-pfeil{transition:transform .2s}
-@media (min-width:701px){.klapp-box:checked~.klapp-inhalt{display:none}.klapp-box:not(:checked)~.klapp-kopf .klapp-pfeil{transform:rotate(180deg)}}
-@media (max-width:700px){.klapp-box:not(:checked)~.klapp-inhalt{display:none}.klapp-box:checked~.klapp-kopf .klapp-pfeil{transform:rotate(180deg)}}
-album-abschnitt:not(:defined),album-stationen:not(:defined){display:none}
+album-abschnitt:not(:defined),album-stationen:not(:defined),album-karte:not(:defined){display:none}
 .ohne-js{margin:0;text-align:center}
 .ohne-js span{display:inline-block;max-width:720px;font-size:15px;color:var(--muted);border:1px solid var(--muted);border-radius:22px;padding:8px 18px;text-wrap:balance}
-.karte{background:var(--mat);box-shadow:var(--mat-shadow);padding:28px}
-.karte-bild{position:relative;aspect-ratio:3/2;overflow:hidden;background:rgba(127,127,127,.18)}
-.karte-bild>img{position:absolute;inset:0;width:100%;height:100%;display:block}
-.karte-bild>svg{position:absolute;inset:0;width:100%;height:100%}
-.route,.route-rand{fill:none;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
-.route-rand{stroke:var(--btn-fg);stroke-width:7}
-.route{stroke:var(--btn-bg);stroke-width:3}
-.pin,.wp-nr{min-width:28px;height:28px;padding:0 6px;border-radius:999px;background:var(--btn-bg);color:var(--btn-fg);font-size:14px;font-weight:600;line-height:1;display:flex;align-items:center;justify-content:center;flex:none}
-.pin{position:absolute;transform:translate(-50%,-50%);text-decoration:none;box-shadow:0 0 0 2px var(--btn-fg)}
-a.pin::after{content:"";position:absolute;inset:-8px}
-.quelle{position:absolute;right:0;bottom:0;font-size:11px;line-height:1.3;background:rgba(255,255,255,.82);color:#1F2A24;padding:2px 6px}
-.wegpunkte{list-style:none;margin:24px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:14px 24px}
-.wegpunkte li{display:flex;gap:10px;align-items:flex-start;scroll-margin:24px;border-radius:999px}
-.wegpunkte li:target .wp-nr{box-shadow:0 0 0 3px var(--mat),0 0 0 5px var(--fg)}
-.wp-info{display:flex;flex-direction:column;gap:1px;padding-top:4px;min-width:0}
-.wp-text{font-size:15px;overflow-wrap:anywhere}
-.wp-datum{font-size:13px;color:var(--muted)}
 @media (max-width:700px){
 .seite{padding:68px 16px 48px}
 .inhalt{gap:36px}
@@ -1465,12 +1357,8 @@ h1{font-size:36px;line-height:1.08}
 .raster{gap:24px 14px}
 .foto{gap:8px}
 figcaption,footer{font-size:13px}
-.karte{padding:12px}
-.klapp{gap:20px}
-.klapp-kopf{font-size:14px}
 .ohne-js span{font-size:13px;padding:6px 14px}
 .pano-mat{padding:12px}
-.wegpunkte{margin-top:16px;gap:12px}
 }
 .lb{position:fixed;inset:0;z-index:10;background:var(--lb-bg);display:grid;grid-template-columns:48px minmax(0,1fr) 48px;grid-template-rows:auto minmax(0,1fr) auto;
 grid-template-areas:"top top top" "prev stage next" "cap cap cap";gap:12px 24px;padding:20px 28px 28px;--pad:28px}
