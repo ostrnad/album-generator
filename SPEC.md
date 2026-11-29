@@ -1,7 +1,7 @@
 # SPEC – fotoalbum.py
 
 Verbindliche Beschreibung dessen, was das Tool tut und tun soll. Abschnitte 1–7 beschreiben den umgesetzten
-Stand (Version `1.7`), Abschnitt 8 die bekannten Lücken, Abschnitt 9 das Geplante mit offenen Entscheidungen.
+Stand (Version `1.8`), Abschnitt 8 die bekannten Lücken, Abschnitt 9 das Geplante mit offenen Entscheidungen.
 
 ## 1. Ziel und Grundsätze
 
@@ -12,7 +12,8 @@ Stand (Version `1.7`), Abschnitt 8 die bekannten Lücken, Abschnitt 9 das Geplan
 - **G2 – Grundansicht ohne JavaScript:** Titel, Raster, Unterschriften, Karte und Hell/Dunkel nach
   Systemeinstellung sind reines HTML/CSS. Großansicht, Speichern, Umschalter und Panorama-Widget sind Zusatz.
   *Entfällt mit der Umstellung auf Web Components* (Entscheidung des Nutzers); an ihre Stelle tritt G2′,
-  siehe [ARCHITEKTUR.md](ARCHITEKTUR.md). Bis dahin gilt G2 für den umgesetzten Stand.
+  siehe [ARCHITEKTUR.md](ARCHITEKTUR.md). Bis dahin gilt G2 für den umgesetzten Stand. Die Stationen sind
+  seit Version 1.8 eine Web Component und folgen schon G2′ (6.4).
 - **G3 – Keine Foto-Metadaten in der Ausgabe:** EXIF (inkl. GPS) wird nicht übernommen. Ausnahme sind die
   bewusst konfigurierten Wegpunkte.
 - **G4 – Konfiguration von Hand editierbar:** TOML mit deutschen Schlüsseln und erklärenden Kommentaren.
@@ -109,6 +110,9 @@ Fehler enden mit `Fehler: …` und Exit-Code ≠ 0. Meldungen sind deutsch.
   lose Sammlung besuchter Orte auf der Karte.
 - Felder: `name` (frei, z. B. „Tag 1"), `text`, `symbol`. `name` oder `text` muss gefüllt sein.
 - Darstellung: senkrechte Linie, pro Eintrag eine Marke, `name` klein darüber, `text` darunter; max. 720 px.
+- Seit Version 1.8 die Web Component `<album-stationen>` im einklappbaren Abschnitt `<album-abschnitt>`,
+  vollständig beschrieben in [STATIONEN.md](STATIONEN.md). Ohne JavaScript sind die Stationen nicht zu sehen;
+  stattdessen erscheint unter dem Kopf ein Hinweis, dass JavaScript ausgeschaltet ist (STATIONEN.md 10.1).
 - **Symbole:** gemeinsame Tabelle in `widgets/gemeinsam/symbole.js` (Name → SVG-Inhalt 24×24, `null` =
   Aufzählungspunkt). `fotoalbum.py` liest sie über `symbole()`; Web Components zeichnen damit im Browser.
   Vorhanden: `punkt` (Standard), `start`, `haus`, `tasse`, `berg`, `bett`, `flagge` und `kamera` (seit Version
@@ -120,9 +124,13 @@ Fehler enden mit `Fehler: …` und Exit-Code ≠ 0. Meldungen sind deutsch.
 
 - Stationen und Karte (samt Wegpunkt-Liste) sind getrennt einklappbar, jeweils über eine Pille mit Pfeil.
 - Standard: am Desktop offen, am Handy (≤ 700 px) zu.
-- Umsetzung ohne JavaScript (`klappbar()`): unsichtbare Checkbox plus `<label>`; die Bedeutung von
+- Beide Köpfe sehen gleich aus. Der Zustand wird nicht gemerkt.
+- **Stationen** (seit Version 1.8): Component `<album-abschnitt>` (STATIONEN.md 7). Bis zum ersten Klick folgt
+  der Zustand der Fensterbreite, danach bleibt die Wahl.
+- **Karte:** Umsetzung ohne JavaScript (`klappbar()`): unsichtbare Checkbox plus `<label>`; die Bedeutung von
   „angehakt" ist je Media-Query umgekehrt (Desktop: angehakt = zu, Handy: angehakt = offen). Folge: Wer die
-  Fensterbreite über die 700-px-Grenze zieht, sieht den Zustand umspringen. Der Zustand wird nicht gemerkt.
+  Fensterbreite über die 700-px-Grenze zieht, sieht den Zustand umspringen. Bleibt so, bis die Karte eine
+  Component wird.
 
 ### 6.6 Karte
 
@@ -152,8 +160,9 @@ Vollständig beschrieben in [PANORAMA.md](PANORAMA.md): Konfiguration, Aufbereit
 - **HEIC → JPEG:** außer Safari zeigt kein verbreiteter Browser HEIC an.
 - **Statische Karte statt Kartenbibliothek:** wahrt G1; Preis: nicht zoom- oder verschiebbar.
 - **Dunkle Passepartouts im Dunkelmodus:** 36 weiße Flächen würden nachts blenden.
-- **Einklappen per Checkbox statt `<details>` oder JavaScript:** nur so ist der Startzustand je
+- **Einklappen der Karte per Checkbox statt `<details>` oder JavaScript:** nur so ist der Startzustand je
   Bildschirmgröße ohne JavaScript verschieden; der Nachteil für Tastatur und Screenreader ist laut G5 egal.
+  Die Stationen brauchen seit Version 1.8 ohnehin JavaScript und klappen per Component (6.5).
 - **Keine WebGL-Verkleinerung der Fotos:** Browser skalieren bereits gut; WebGL brächte Probleme mit
   Texturgrenzen, Farbprofilen, Pinch-Zoom und lokal geöffneten Dateien. (Empfehlung, vom Nutzer noch nicht
   bestätigt.)
@@ -174,11 +183,15 @@ Software-Rendering). **Nicht** geprüft:
 - ein Album in voller Größe (36 echte Fotos), Ladezeit und Speicherbedarf auf Handys
 - Safari, Firefox, echte Mobilgeräte; lokales Öffnen auf dem iPhone (dort läuft JavaScript in der
   Dateien-Vorschau vermutlich nur eingeschränkt)
-- Automatisierte Tests gibt es nur für die Wanderung (`widgets/wanderung/pruefen.py`, WANDERUNG.md 16). Die Testseiten der Web Components (ARCHITEKTUR.md 7) sind zum
+- Automatisierte Tests gibt es nur für Wanderung und Stationen (`widgets/<name>/pruefen.py`, WANDERUNG.md 16,
+  STATIONEN.md 15). Die Testseiten der Web Components (ARCHITEKTUR.md 7) sind zum
   Ansehen gedacht; geprüft wurde das Panorama-Widget in Chrome mit Software-Rendering und vom Nutzer am iPhone (Safari).
 - Wanderungs-Widget (Version 1.7): nur auf seiner Testseite in Chrome (Playwright) geprüft, Desktop- und
   Handybreite, hell und dunkel; Zwei-Finger-Zoom nur mit nachgestellten Touch-Ereignissen. Nicht geprüft: echte
   Geräte, Safari, Firefox, echte OpenStreetMap-Kacheln, lange Touren (WANDERUNG.md 15.5)
+- Stationen-Widget und `<album-abschnitt>` (Version 1.8): nur in Chrome (Playwright) geprüft, Desktop- und
+  Handybreite, hell und dunkel, ohne JavaScript; Aussehen pixelgleich mit Version 1.7. Nicht geprüft: Safari,
+  Firefox, echte Geräte (STATIONEN.md 12)
 
 ## 9. Geplant
 
