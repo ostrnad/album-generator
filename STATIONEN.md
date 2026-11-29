@@ -1,10 +1,10 @@
 # STATIONEN – Das Stationen-Widget (Zeitleiste)
 
-**Stand: beschrieben, noch nicht umgesetzt (geplant für Version 1.8).** Die Stationen werden als Web Component
-`<album-stationen>` in `widgets/stationen/` umgesetzt. Dabei entstehen zwei gemeinsame Teile, die auch andere
-Widgets benutzen: die Zeitleiste (`widgets/gemeinsam/zeitleiste.js`) und der einklappbare Abschnitt
-`<album-abschnitt>` (`widgets/abschnitt/`). Der Implementierungsplan steht in Abschnitt 14, offene Punkte in
-Abschnitt 13.
+**Stand: umgesetzt (Version 1.8)** als Web Component `<album-stationen>` in `widgets/stationen/`. Dabei sind
+zwei gemeinsame Teile entstanden, die auch andere Widgets benutzen: die Zeitleiste
+(`widgets/gemeinsam/zeitleiste.js`, samt `zeichnen.js`) und der einklappbare Abschnitt `<album-abschnitt>`
+(`widgets/abschnitt/`). Der Implementierungsplan (Abschnitt 14) ist abgearbeitet; was geprüft ist, steht in
+Abschnitt 12, offene Punkte in Abschnitt 13.
 
 Dieses Dokument beschreibt, was das Widget tut und wie es aussieht. Es baut auf dem Grunddesign in
 [DESIGN.md](DESIGN.md) auf, auf den Grundsätzen G1–G6 in [SPEC.md](SPEC.md) (heute 6.4 und 6.5) und auf der
@@ -273,8 +273,8 @@ Farben gibt es nicht.
 
 ## 11. Entscheidungen
 
-Festlegungen nach dem Vorbild der vorhandenen Widgets (ARCHITEKTUR 8.10). Nicht ausdrücklich vom Nutzer
-bestätigt sind 5–8.
+Festlegungen nach dem Vorbild der vorhandenen Widgets (ARCHITEKTUR 8.10). 5–8 waren Vorschläge; der Nutzer hat
+sie vor der Umsetzung bestätigt („Passt so").
 
 1. **Format und Aussehen bleiben** (G6, ARCHITEKTUR 2).
 2. **Ohne JavaScript nichts** (G2′, ARCHITEKTUR 4); entschieden vom Nutzer mit der Architektur.
@@ -288,11 +288,17 @@ bestätigt sind 5–8.
 
 ## 12. Ungeprüft
 
-Nach der Umsetzung hier eintragen, was geprüft ist und was nicht (wie PANORAMA 13, WANDERUNG 15.5).
+- Geprüft in Chrome (Playwright), Desktop- und Handybreite, hell und dunkel, ohne JavaScript:
+  - Stationen im Album pixelgleich mit Version 1.7 (Desktop offen; Handy aufgeklappt; hell und dunkel).
+  - Wanderung „Unterwegs" und das ganze Wanderungs-Widget nach der Umstellung auf die gemeinsame Zeitleiste
+    pixelgleich mit vorher (Fälle `bergfex`, `mehrtaegig`, `nur-rte`).
+  - `<album-abschnitt>`: Startzustand, Klick, Wechsel der Fensterbreite vor und nach einem Klick, Attribut
+    `offen` von außen.
+  - Prüfskript (15) besteht, auch der Browser-Teil.
+- Nicht geprüft: Safari, Firefox, echte Handys; Tastaturbedienung der Pille (G5, keine Anforderung).
 
 ## 13. Offene Punkte
 
-- Entscheidungen 5–8 sind Vorschläge; der Nutzer kann sie vor der Umsetzung ändern.
 - Ob die Wanderung beim Anschluss (WANDERUNG 15.6) in `<album-abschnitt>` steht, wird dort festgelegt; der
   Abschnitt ist dafür vorbereitet.
 
@@ -325,7 +331,8 @@ geprüft.
 - `widgets/stationen/testdaten/faelle.toml` (eingecheckt, synthetisch) mit den Fällen aus Abschnitt 15; die
   Testseite `widgets/stationen/testseite.py` liest sie über `stationen_daten`, damit auch die Aufbereitung
   geprüft wird.
-- Jede Fallseite zeigt zum Vergleich darunter die bisherige Darstellung aus `stationen_html` (nur bis Schritt 5).
+- Geplant war, auf jeder Fallseite die bisherige Darstellung aus `stationen_html` zum Vergleich zu zeigen. Bei
+  der Umsetzung ersetzt durch den Bildvergleich in Schritt 5, der genauer ist.
 
 **Schritt 4 – `<album-abschnitt>`.**
 
@@ -346,7 +353,7 @@ geprüft.
   Abschnitts pixelweise vergleichen (Desktop offen; Handy aufgeklappt; hell und dunkel).
 - Beispielalbum der Testseite: Stationen, ein paar Fotos und eine Karte (lokaler Kachelserver wie bei der
   Wanderung), damit beide Arten des Einklappens nebeneinander zu sehen sind.
-- Den Vergleich mit `stationen_html` aus der Testseite (Schritt 3) wieder entfernen.
+- `stationen_html` entfällt.
 
 **Schritt 6 – Prüfskript.**
 

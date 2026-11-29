@@ -1,9 +1,9 @@
 # ARCHITEKTUR – Rumpfseite und Web Components
 
-**Stand: in Umsetzung.** Umgesetzt sind das Panorama (Version 1.6, `widgets/panorama/`) und die
-Wanderung (Version 1.7, `widgets/wanderung/`, noch nicht an die `album.toml` angeschlossen); alle übrigen
-Teile stecken noch in `fotoalbum.py`. Die Stationen sind als nächstes Widget beschrieben, mit Plan
-([STATIONEN.md](STATIONEN.md)). Die Entscheidungen stehen in Abschnitt 2, ihre Herleitung in Abschnitt 8. Was
+**Stand: in Umsetzung.** Umgesetzt sind das Panorama (Version 1.6, `widgets/panorama/`), die
+Wanderung (Version 1.7, `widgets/wanderung/`, noch nicht an die `album.toml` angeschlossen) und die Stationen
+samt einklappbarem Abschnitt (Version 1.8, `widgets/stationen/`, `widgets/abschnitt/`,
+[STATIONEN.md](STATIONEN.md)); alle übrigen Teile stecken noch in `fotoalbum.py`. Die Entscheidungen stehen in Abschnitt 2, ihre Herleitung in Abschnitt 8. Was
 erst bei der Umsetzung festgelegt wird, steht in 8.10. Zum Vorgehen siehe Abschnitt 10.
 
 Dieses Dokument beschreibt, wie die erzeugte Seite künftig aufgebaut ist und wie der Bau sie zusammensetzt.
@@ -182,7 +182,7 @@ Bisherige Teile und was aus ihnen wird:
 | Schrift | 6.1 | Rumpf | vorhanden | vorhanden |
 | Fotoraster | 6.1 | Component | vollständig | vollständig, alle Fotos der Galerie |
 | Großansicht | 6.3 | Component | nicht vorhanden | einfach, per `:target` (3.1) |
-| Stationen | 6.4, 6.5 | Component | vollständig, einklappbar | nichts |
+| Stationen | 6.4, 6.5, STATIONEN.md | Component (seit 1.8), in `<album-abschnitt>` | vollständig, einklappbar | nichts, dafür der Hinweis (3.2) |
 | Karte mit Wegpunkten | 6.5, 6.6 | Component | vollständig, einklappbar | nichts |
 | Panorama | 6.7, PANORAMA.md | Component | flacher Streifen | gewöhnliches Foto im Raster, ohne Großansicht |
 | Wanderung | WANDERUNG.md | Component (nur Testseite) | – | nichts (WANDERUNG 13.1) |
@@ -375,11 +375,24 @@ Mit der Wanderung festgelegt:
   `fotoalbum.py` liest. Das JSON nennt nur den Namen. Welche gemeinsamen Dateien eine Component außer
   `einbettung.js` braucht, steht in `KOMPONENTEN_BRAUCHEN`.
 
+Mit den Stationen festgelegt (STATIONEN.md):
+
+- Gemeinsame Hilfen `widgets/gemeinsam/zeichnen.js` (`window.AlbumZeichnen`: `esc`, `svg`, `symbol`) und
+  `widgets/gemeinsam/zeitleiste.js` (`window.AlbumZeitleiste`): Zeitleiste für Stationen und die
+  „Unterwegs"-Liste der Wanderung.
+- Einklappbare Abschnitte als Component `<album-abschnitt titel="…">` mit dem Widget als Inhalt; Attribut
+  `offen`. Ohne JavaScript blendet das CSS des Rumpfs unbekannte Elemente aus (`:not(:defined)`), damit kein
+  leerer Abstand entsteht.
+- Hinweis ohne JavaScript (3.2): `<noscript>` unter dem Kopf, Pille in „Gedämpft": „JavaScript ist
+  ausgeschaltet. Die Fotos sind vollständig zu sehen, es fehlen aber …" mit den fehlenden Teilen, die der Bau
+  nennt (`hinweis_ohne_js`).
+
 ## 9. Bei der Umsetzung anzupassen
 
 - SPEC.md: Grundsatz G2 durch G2′ ersetzen, Abschnitt 6.3 um die Großansicht ohne JavaScript ergänzen.
   Abschnitt 6.5 und 7 („Einklappen per Checkbox"): Der Grund dafür war G2; Stationen und Karte brauchen
-  künftig JavaScript, das Einklappen kann also per Skript geschehen.
+  künftig JavaScript, das Einklappen kann also per Skript geschehen. Für die Stationen erledigt (Version 1.8,
+  `<album-abschnitt>`); die Karte folgt mit ihrem Umbau.
 - AGENTS.md: Aufbau von `fotoalbum.py`, Regel 2, Prüfen.
 - WANDERUNG.md: 13.1 widerspricht G2′ (dort Abschnittskopf und Kennzahlen ohne JavaScript, künftig nichts);
   13.1 und 13.4 an G2′ und die Component anpassen.
