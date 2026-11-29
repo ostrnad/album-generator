@@ -167,7 +167,7 @@ def teil_python(ordner: Path, vorlage: str) -> None:
            and 'customElements.define("album-karte"' not in aus and "<noscript>" not in aus)
 
     readme = (REPO / "README.md").read_text(encoding="utf-8")
-    block = re.search(r"^\[karte\].*?(?=^```)", readme, flags=re.S | re.M).group(0)
+    block = re.search(r"^\[karte\].*?(?=^```|^\[\[wanderung\]\])", readme, flags=re.S | re.M).group(0)
     block = block.replace("[karte]", f"[karte]\nkacheln = {fa.toml_str(vorlage)}", 1)
     pruefe("README-Beispiel der Karte baut", not album(ordner / "readme", block).startswith("FEHLER"))
 

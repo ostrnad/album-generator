@@ -4,10 +4,13 @@
 Aufruf:  python widgets/wanderung/pruefen.py [--ohne-browser]
 
 Teil 1 (immer, nur Python): Kennzahlen der Bergfex-Referenztour (WANDERUNG.md 4.3), GPX-Sonderfälle (4.1),
-Halt per lat/lon (3.1), alle Fehlerfälle aus 3.2 und eine Etappe ohne Strecke.
+Halt per lat/lon (3.1), alle Fehlerfälle aus 3.2 und eine Etappe ohne Strecke; dazu `init` (3.3, 3.4) und der Bau
+eines Albums mit Wanderungen (5, 12) gegen einen lokalen Kachelserver.
 Teil 2 (wenn `node` und Playwright da sind): das Widget im Browser mit Fällen, die früher Fehler hatten:
 Start in einem versteckten Abschnitt, Etappe ohne Strecke, mehrere Mausrad-Ereignisse, Klick auf die Karte
 schließt das Foto-Fenster, Profil bei Etappen ohne Höhe. Fehlt Playwright, wird Teil 2 übersprungen.
+
+Teil 2 außerdem im gebauten Album: Vorschau aus dem Raster in der Tour, Großansicht aus der Tour mit Datum und Name.
 
 Ende mit Exit-Code 1, sobald eine Prüfung fehlschlägt. Es geht nichts ins Internet.
 """
@@ -15,8 +18,12 @@ from __future__ import annotations
 
 import contextlib
 import copy
+import datetime as dt
+import importlib.util
 import io
 import json
+import os
+import re
 import shutil
 import subprocess
 import sys
@@ -30,6 +37,15 @@ import testseite as ts_gemeinsam  # noqa: E402  (widgets/gemeinsam/testseite.py)
 import erzeugen  # noqa: E402
 
 fa = ts_gemeinsam.fa
+REPO = HIER.parent.parent
+
+
+def testseite_wanderung():
+    """widgets/wanderung/testseite.py (Kachelserver); per Pfad laden, "testseite" ist schon das gemeinsame Modul."""
+    spec = importlib.util.spec_from_file_location("testseite_wanderung", HIER / "testseite.py")
+    modul = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modul)
+    return modul
 fehlgeschlagen = []
 
 
@@ -136,6 +152,178 @@ def teil_python(ordner: Path) -> dict:
     return gpx
 
 
+# ── Teil 1b: init und Bau (WANDERUNG.md 3.3, 3.4, 5, 12) ──
+
+def album_ordner(ordner: Path) -> Path:
+    """Ordner mit der Dreitagestour, einer Runde ohne Zeit, zwei Rundtouren an aufeinanderfolgenden Tagen und Fotos."""
+    o = ordner / "album"
+    erzeugen.gpx_schreiben(o)
+    for n in ("zwei-stuecke", "zwei-spuren", "nur-rte"):
+        (o / f"{n}.gpx").unlink()
+    runde = erzeugen.runde_punkte()
+    for name, tag in (("runde-a", 1), ("runde-b", 2)):   # gleiche Runde (3 km nördlich) an zwei Tagen: zwei Wanderungen
+        t0 = dt.datetime(2026, 9, tag, 8, 0, tzinfo=dt.timezone.utc)
+        pkt = "".join(erzeugen._trkpt("trkpt", (la + 0.03, lo, 500.0, t0 + dt.timedelta(seconds=20 * i)))
+                      for i, (la, lo) in enumerate(runde))
+        (o / f"{name}.gpx").write_text(erzeugen._gpx(f"<trk><name>{name}</name><trkseg>{pkt}</trkseg></trk>"),
+                                       encoding="utf-8")
+    t1, t2, t3 = (erzeugen.tour_punkte(n) for n in ("tag1", "tag2", "tag3"))
+    erzeugen.foto(o, 1, t1[200][:2], t1[200][3])
+    erzeugen.foto(o, 2, (t2[300][0] + 0.0005, t2[300][1]), t2[300][3])     # etwa 55 m neben der Route
+    erzeugen.foto(o, 3, (t3[100][0] + 0.01, t3[100][1]), t3[100][3])       # etwa 1 km weg: gehört zu keiner Tour
+    erzeugen.foto(o, 4)                                                    # ohne GPS
+    erzeugen.foto(o, 5, t3[400][:2], t3[400][3])
+    erzeugen.foto(o, 6, runde[60], dt.datetime(2026, 7, 1, 12, 0))         # an der Runde ohne Zeitangaben
+    return o
+
+
+def bauen(o: Path, kacheln: str, toml: str, ausgabe: str = "album.html") -> subprocess.CompletedProcess:
+    (o / "album.toml").write_text(toml, encoding="utf-8")
+    return subprocess.run([sys.executable, str(REPO / "fotoalbum.py"), "build", str(o), "-o", str(o / ausgabe)],
+                          capture_output=True, text=True, env={**os.environ, "HOME": str(o)})  # Kacheln nicht cachen
+
+
+def teil_bau(ordner: Path) -> Path | None:
+    print("init und Bau (fotoalbum.py)")
+    import tomllib
+    o = album_ordner(ordner)
+    lauf = subprocess.run([sys.executable, str(REPO / "fotoalbum.py"), "init", str(o)], capture_output=True, text=True)
+    pruefe("init läuft", lauf.returncode == 0, lauf.stderr)
+    if lauf.returncode:
+        return None
+    text = (o / "album.toml").read_text(encoding="utf-8")
+    cfg = tomllib.loads(text)
+    ws = cfg.get("wanderung", [])
+    pruefe("init: vier Wanderungen (Dreitagestour, Runde ohne Zeit, zwei Rundtouren getrennt)",
+           [[e["gpx"] for e in w["etappe"]] for w in ws]
+           == [["tag1.gpx", "tag2.gpx", "tag3.gpx"], ["runde-a.gpx"], ["runde-b.gpx"], ["ohne-hoehe-zeit.gpx"]],
+           str([[e["gpx"] for e in w["etappe"]] for w in ws]))
+    if len(ws) != 4:
+        return None
+    pruefe("init: Titel aus der GPX-Datei, Etappen Tag n mit Datum",
+           ws[0]["titel"] == "Parkplatz – Berghütte" and [e["titel"] for e in ws[0]["etappe"]] == ["Tag 1", "Tag 2", "Tag 3"]
+           and [e.get("datum") for e in ws[0]["etappe"]] == [dt.date(2026, 8, 4), dt.date(2026, 8, 5), dt.date(2026, 8, 6)],
+           str(ws[0]))
+    fotos = [(f["bild"], f["etappe"]) for f in ws[0].get("foto", [])]
+    pruefe("init: Fotos bis 200 m an der Route, nach Etappe sortiert; weit weg und ohne GPS fehlen",
+           fotos == [("foto-1.jpg", 1), ("foto-2.jpg", 2), ("foto-5.jpg", 3)]
+           and all("foto-3.jpg" != f["bild"] and "foto-4.jpg" != f["bild"] for w in ws for f in w.get("foto", [])),
+           str(fotos))
+    et = fa.etappe_aufbereiten(still(fa.gpx_lesen, o / "tag1.gpx")[0], False)
+    m = fa.naechster_routenpunkt([et], *erzeugen.tour_punkte("tag1")[200][:2])[1]
+    pruefe("init: km auf 0,1 km gerundet", ws[0]["foto"][0]["km"] == round(m / 1000, 1), f"{ws[0]['foto'][0]['km']} / {m}")
+    pruefe("init: Datum einer Etappe ohne Zeit aus dem Foto, mit Kommentar",
+           ws[3]["etappe"][0].get("datum") == dt.date(2026, 7, 1)
+           and "datum = 2026-07-01   # aus Foto foto-6.jpg, nicht aus der GPX-Datei" in text, str(ws[3]))
+    pruefe("init: Kachel-Schätzung als Kommentar und in der Ausgabe",
+           text.count("# Karte: etwa ") == 4 and "Kacheln, etwa" in lauf.stdout, lauf.stdout)
+
+    ts_wanderung = testseite_wanderung()
+    with ts_wanderung.Kachelserver() as server:
+        lokal = text.replace("[karte]\n", f"[karte]\nkacheln = {fa.toml_str(server.vorlage)}\n").replace(
+            f"# kacheln = {fa.toml_str(fa.WANDERUNG_DEFAULTS['kacheln'])}", f"kacheln = {fa.toml_str(server.vorlage)}")
+        nur_tag = lokal[:lokal.index("[[wanderung]]", lokal.index("tag3.gpx"))]   # nur die Dreitagestour
+        galerie = '\n[galerie]\nbilder = ["foto-1.jpg", "foto-3.jpg", "foto-5.jpg"]\n'
+        lauf = bauen(o, kacheln=server.vorlage, toml=nur_tag + galerie)
+        pruefe("Bau mit Wanderung und [galerie] läuft", lauf.returncode == 0, lauf.stderr[-400:])
+        if lauf.returncode:
+            return None
+        h = (o / "album.html").read_text(encoding="utf-8")
+        daten = json.loads(re.search(r'id="album-daten">(.*?)</script>', h).group(1).replace("<\\/", "</"))["widgets"]
+        w = daten.get("wanderung-1", {})
+        pos = [h.find(x) for x in ('<album-karte', '<album-wanderung data-daten="wanderung-1"', "<album-raster")]
+        pruefe("Bau: Abschnitt mit dem Titel als Pille zwischen Karte und Raster",
+               -1 not in pos and pos == sorted(pos)
+               and '<album-abschnitt titel="Parkplatz – Berghütte"><album-wanderung' in h, str(pos))
+        tf = [e for e in w.get("eintraege", []) if e["art"] == "foto"]
+        pruefe("Bau: Tour-Fotos verweisen auf die Bilder des Rasters, das Foto außerhalb der Galerie bekommt k = 4",
+               [(e["vorschau"], e["gross"]) for e in tf]
+               == [("vorschau-1", "voll-1"), ("vorschau-4", "voll-4"), ("vorschau-3", "voll-3")], str(tf))
+        pruefe("Bau: Foto außerhalb der Galerie als <script>-Blöcke, jedes Bild genau einmal",
+               all(h.count(f'id="{x}-{k}"') == 1 for x in ("vorschau", "voll") for k in (1, 2, 3, 4))
+               and '<script type="application/octet-stream" data-typ="image/jpeg" id="vorschau-4">' in h
+               and 'id="foto-4"' not in h and 'id="vorschau-5"' not in h, "")
+        pruefe("Bau: Maße, Datum und Name der Tour-Fotos",
+               all(e["breite"] > 0 and e["hoehe"] > 0 for e in tf)
+               and [(e.get("name"), e.get("datum")) for e in tf] == [("foto-1.jpg", "2026-08-04"),
+                                                                    ("foto-2.jpg", "2026-08-05"),
+                                                                    ("foto-5.jpg", "2026-08-06")], str(tf))
+        pruefe("Bau: Kacheln eingebettet und genannt",
+               len(w.get("kacheln", [])) > 0 and all(h.count(f'id="{k[3]}"') == 1 for k in w["kacheln"])
+               and "Parkplatz – Berghütte': " in lauf.stdout and " Kacheln, " in lauf.stdout, lauf.stdout)
+        pruefe("Bau: Hinweis ohne JavaScript nennt die Wanderung, Bild ohne Verweis gemeldet",
+               "es fehlen aber die Karte und die Wanderung." in h
+               and re.search(r"Hinweis: 2 Bilder stehen weder in \[galerie\] noch in einer Wanderung und werden nicht "
+                             r"eingebettet: .*foto-4\.jpg", lauf.stdout) is not None,
+               lauf.stdout)
+        lauf = bauen(o, server.vorlage, lokal, "alle.html")
+        h2 = (o / "alle.html").read_text(encoding="utf-8") if lauf.returncode == 0 else ""
+        pruefe("Bau: mehrere Wanderungen, je ein Abschnitt in der Reihenfolge der album.toml",
+               lauf.returncode == 0 and re.findall(r'<album-wanderung data-daten="([^"]+)"', h2)
+               == [f"wanderung-{n}" for n in (1, 2, 3, 4)] and "die Wanderungen." in h2, lauf.stderr[-300:])
+        ohne = text[:text.index("# ── Wanderungen")].replace("anzeigen = true", "anzeigen = false")
+        lauf = bauen(o, server.vorlage, ohne, "ohne.html")
+        h3 = (o / "ohne.html").read_text(encoding="utf-8") if lauf.returncode == 0 else ""
+        pruefe("Bau ohne [[wanderung]]: kein Widget, kein Code der Wanderung",
+               lauf.returncode == 0 and "<album-wanderung" not in h3 and 'get("album-wanderung")' not in h3,
+               lauf.stderr[-300:])
+        readme = (REPO / "README.md").read_text(encoding="utf-8")
+        block = re.search(r"^\[\[wanderung\]\].*?(?=^```)", readme, flags=re.S | re.M).group(0)
+        block = block.replace('bild = "IMG_0001.HEIC"', 'bild = "foto-1.jpg"').replace(
+            "# kacheln = ", f"kacheln = {fa.toml_str(server.vorlage)}\n# ", 1)
+        lauf = bauen(o, server.vorlage, ohne + "\n" + block, "readme.html")
+        pruefe("README-Beispiel der Wanderung baut", lauf.returncode == 0, lauf.stderr[-300:])
+        for name, toml, meldung in [
+            ("[wanderung] statt [[wanderung]]", ohne + '\n[wanderung]\ntitel = "x"\n', "doppelten Klammern"),
+            ("Verweis auf ein unbekanntes Bild", nur_tag.replace('bild = "foto-2.jpg"', 'bild = "foto-9.jpg"'),
+             "kein [[bild]]"),
+            ("Bild doppelt in [[bild]]", nur_tag + '\n[[bild]]\ndatei = "foto-2.jpg"\n', "mehrfach als 'datei'"),
+        ]:
+            lauf = bauen(o, server.vorlage, toml, "fehler.html")
+            pruefe(f"Bau-Fehler: {name}", lauf.returncode != 0 and meldung in lauf.stderr, lauf.stderr[-300:] or "kein Abbruch")
+    return o / "album.html"
+
+
+ALBUM_JS = r"""
+const {chromium}=require('playwright');
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1200,height:900}});
+ const fehler=[];p.on('pageerror',e=>fehler.push(e.message));
+ await p.goto('file://'+process.argv[2]);await p.waitForTimeout(600);
+ await p.evaluate(()=>{document.addEventListener('album-grossansicht',e=>{window.__d=e.detail},true);
+   document.querySelector('album-wanderung').scrollIntoView()});
+ await p.waitForTimeout(500);
+ const vorher=await p.evaluate(()=>{const r=document.querySelector('album-wanderung').shadowRoot,i=r.querySelector('.detail img');
+   return {src:i?i.src.slice(0,22):"",lazyGeladen:!!document.getElementById('vorschau-3').currentSrc}});
+ await p.evaluate(()=>document.querySelector('album-wanderung').shadowRoot.querySelector('.detail .pp').click());
+ await p.waitForTimeout(600);
+ const g=await p.evaluate(()=>({offen:document.querySelector('album-grossansicht').hasAttribute('offen'),d:window.__d}));
+ console.log(JSON.stringify({vorher,g,fehler}));await b.close()})();
+"""
+
+
+def teil_album(album: Path) -> None:
+    print("Album mit Wanderung im Browser (Playwright)")
+    node = shutil.which("node")
+    if not node or subprocess.run([node, "-e", "require('playwright')"], capture_output=True).returncode:
+        print("  – übersprungen: node mit Playwright nicht gefunden")
+        return
+    js = album.parent / "pruefen_album.js"
+    js.write_text(ALBUM_JS, encoding="utf-8")
+    lauf = subprocess.run([node, str(js), str(album)], capture_output=True, text=True, timeout=120)
+    try:
+        x = json.loads(lauf.stdout.strip().splitlines()[-1])
+    except (IndexError, ValueError):
+        pruefe("Browser-Lauf (Album)", False, (lauf.stderr or lauf.stdout)[-400:])
+        return
+    pruefe("Album: keine JavaScript-Fehler", not x["fehler"], "; ".join(x["fehler"]))
+    pruefe("Album: Detail zeigt die Vorschau aus dem Raster, auch bevor das Rasterbild geladen ist",
+           x["vorher"]["src"].startswith("data:image/jpeg"), str(x["vorher"]))
+    d = x["g"]["d"] or {}
+    pruefe("Album: Großansicht aus der Tour mit den Fotos der Tour, Datum und Name",
+           x["g"]["offen"] and [b.get("bild") for b in d.get("bilder", [])] == ["voll-1", "voll-4", "voll-3"]
+           and d["bilder"][0].get("name") == "foto-1.jpg" and d["bilder"][0].get("datum") == "2026-08-04", str(x["g"]))
+
+
 # ── Teil 2: Widget im Browser ──
 
 BROWSER_JS = r"""
@@ -185,11 +373,7 @@ def teil_browser(ordner: Path, gpx: dict) -> None:
     if not node or subprocess.run([node, "-e", "require('playwright')"], capture_output=True).returncode:
         print("  – übersprungen: node mit Playwright nicht gefunden")
         return
-    # widgets/wanderung/testseite.py (Kachelserver); per Pfad laden, "testseite" ist schon das gemeinsame Modul
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("testseite_wanderung", HIER / "testseite.py")
-    ts_wanderung = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(ts_wanderung)
+    ts_wanderung = testseite_wanderung()
 
     fotos, bloecke = {}, []
     b = fa.bild_verarbeiten(erzeugen.foto(ordner, 1), dict(fa.DEFAULTS))
@@ -267,8 +451,11 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         ordner = Path(tmp)
         gpx = teil_python(ordner)
+        album = teil_bau(ordner)
         if "--ohne-browser" not in sys.argv:
             teil_browser(ordner, gpx)
+            if album:
+                teil_album(album)
     if fehlgeschlagen:
         print(f"\n{len(fehlgeschlagen)} Prüfung(en) fehlgeschlagen.")
         sys.exit(1)
