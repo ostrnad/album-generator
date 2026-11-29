@@ -1,7 +1,7 @@
 # SPEC – fotoalbum.py
 
 Verbindliche Beschreibung dessen, was das Tool tut und tun soll. Abschnitte 1–7 beschreiben den umgesetzten
-Stand (Version `1.9`), Abschnitt 8 die bekannten Lücken, Abschnitt 9 das Geplante mit offenen Entscheidungen.
+Stand (Version `1.10`), Abschnitt 8 die bekannten Lücken, Abschnitt 9 das Geplante mit offenen Entscheidungen.
 
 ## 1. Ziel und Grundsätze
 
@@ -58,6 +58,11 @@ Fehler enden mit `Fehler: …` und Exit-Code ≠ 0. Meldungen sind deutsch.
 - Es muss gelten: `vorschau_klein < vorschau_gross <= vollbild`.
 - Jede `datei` muss existieren (relativ zur `album.toml`). HEIC ohne `pillow-heif` ist ein Fehler.
 - `panorama_bildwinkel`: 10–150 Grad. Wegpunkte: `lat`/`lon` Pflicht und im gültigen Bereich.
+- `[galerie]` (seit Version 1.10, optional, 9.6): nur der Schlüssel `bilder`, eine nicht leere Liste; ein Eintrag
+  ist ein Dateiname oder `{ bild = "…", unterschrift = "…" }` (beides Text, keine weiteren Schlüssel). Fehler:
+  Verweis auf eine Datei, die es in `[[bild]]` nicht gibt; dasselbe Bild zweimal; dieselbe `datei` mehrfach in
+  `[[bild]]`, wenn ein Verweis darauf zeigt. Ein `[[bild]]`, auf das nichts verweist, ergibt einen Hinweis und
+  wird nicht verarbeitet. Einzelheiten und Meldungen: [RASTER.md](RASTER.md) 3.
 - Datumsformat der Ausgabe: `12. Juli 2026`; Zeiträume verkürzt (`12. – 26. Juli 2026`,
   `28. Juli – 3. August 2026`).
 
@@ -71,6 +76,7 @@ Fehler enden mit `Fehler: …` und Exit-Code ≠ 0. Meldungen sind deutsch.
 - Panorama: Breite ≤ `panorama_breite` (8192), als Base64 in `<script type="application/octet-stream"
   data-typ="image/jpeg" id="pano-N">` am Ende des `<body>` (ARCHITEKTUR.md 3.4). Dazu ein flacher Streifen
   mit höchstens 2560 px Breite (`PANO_VORSCHAU_BREITE`) als `<img>` mit data-URI im Raster.
+- Verarbeitet und eingebettet werden nur Bilder, auf die etwas verweist (ohne `[galerie]` alle), jedes einmal.
 - Verarbeitung parallel in 4 Threads; Ausgabe wird stückweise geschrieben.
 
 ## 6. Die erzeugte Seite
@@ -80,7 +86,9 @@ Fehler enden mit `Fehler: …` und Exit-Code ≠ 0. Meldungen sind deutsch.
 - Das gemeinsame Grunddesign (Farben, Schrift, Abstände, Knöpfe und andere Bausteine) steht in
   [DESIGN.md](DESIGN.md). Die Abschnitte 6.1–6.7 beschreiben nur, was die einzelnen Teile darüber hinaus tun.
 - Kopf zentriert: Titel, optionale Unterzeile (Zeilenumbrüche aus der Konfiguration bleiben erhalten),
-  optionales Datum als Pille. Fuß: „N Fotos".
+  optionales Datum als Pille. Fuß: „N Fotos" (zählt die Galerie samt Panoramen).
+- Das Raster zeigt die Galerie: mit `[galerie]` deren Einträge in ihrer Reihenfolge und mit ihrer Unterschrift,
+  sonst alle `[[bild]]` in Dateireihenfolge (9.6).
 - Raster: `repeat(auto-fill, minmax(min(300px, 44%), 1fr))` → 3 Spalten Desktop, 2 Spalten Handy; Inhalt max.
   1120 px breit. Umbruch auf Handy-Maße bei 700 px.
 - Jedes Foto sitzt mittig in einem quadratischen Passepartout (9 % Rand) im eigenen Seitenverhältnis.
@@ -251,7 +259,7 @@ ist `[[wanderung]]` noch nicht verwendbar; was dafür fehlt, steht in WANDERUNG.
 Die Symbol-Tabelle (`widgets/gemeinsam/symbole.js`) hat seit Version 1.7 die Symbole `start`, `tasse`, `berg`, `bett`, `flagge` und
 `kamera`; sie stehen schon den Stationen (6.4) zur Verfügung.
 
-### 9.6 Bilder zentral, Widgets verweisen (entschieden, nicht umgesetzt)
+### 9.6 Bilder zentral, Widgets verweisen (`[galerie]` seit Version 1.10 umgesetzt)
 
 Für die Umsetzung präzisiert in [GRUNDANSICHT.md](GRUNDANSICHT.md) (Bildnummern, `id`s, HTML der Grundansicht).
 
