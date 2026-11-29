@@ -71,8 +71,10 @@ Fehler enden mit `Fehler: …` und Exit-Code ≠ 0. Meldungen sind deutsch.
 - EXIF-Drehung wird angewendet, Modus RGB, ICC-Profil bleibt erhalten, sonstiges EXIF entfällt.
 - Drei JPEG-Größen pro Foto (lange Kante): `vorschau_klein` 480, `vorschau_gross` 1280, `vollbild` 4000.
   Bilder werden nie vergrößert.
-- Einbettung: beide Vorschauen als `srcset` mit data-URIs im `<img>`; das große Bild als Base64 in
-  `<script type="text/plain" id="voll-N">` am Ende des `<body>`, damit das Raster zuerst erscheint.
+- Einbettung: beide Vorschauen als `srcset` mit data-URIs im `<img id="vorschau-k">` (ohne `src`, damit jede
+  Vorschau nur einmal in der Datei steht); das große Bild als Base64 in `<script type="application/octet-stream"
+  data-typ="image/jpeg" id="voll-k">` am Ende des `<body>`, damit das Raster zuerst erscheint. k ist die
+  Bildnummer: die Fotos der Galerie ohne Panoramen, ab 1 ([GRUNDANSICHT.md](GRUNDANSICHT.md) 4).
 - Panorama: Breite ≤ `panorama_breite` (8192), als Base64 in `<script type="application/octet-stream"
   data-typ="image/jpeg" id="pano-N">` am Ende des `<body>` (ARCHITEKTUR.md 3.4). Dazu ein flacher Streifen
   mit höchstens 2560 px Breite (`PANO_VORSCHAU_BREITE`) als `<img>` mit data-URI im Raster.
@@ -103,11 +105,12 @@ Fehler enden mit `Fehler: …` und Exit-Code ≠ 0. Meldungen sind deutsch.
 
 ### 6.3 Großansicht
 
-- Öffnet per Klick/Enter auf ein Passepartout. Zeigt sofort die 1280er Vorschau, dann das große Bild als
-  Blob-URL aus dem eingebetteten Base64 (höchstens 4 Blob-URLs gleichzeitig).
+- Öffnet per Klick/Enter auf ein Passepartout: Das Raster (`<album-raster>`, [RASTER.md](RASTER.md)) löst das
+  Ereignis `album-grossansicht` aus, die Großansicht hört darauf (GRUNDANSICHT 7.1). Zeigt sofort die 1280er
+  Vorschau, dann das große Bild, beide per `AlbumEinbettung.bildUrl`.
 - Bedienung: Pfeile, Pfeiltasten, Wischen (nicht bei Pinch-Zoom), Esc, Klick neben das Bild, Zurück-Taste
   des Browsers. Fokus bleibt in der Großansicht und kehrt beim Schließen zum Auslöser zurück.
-- „Speichern" lädt das große JPEG als `<Originalname>.jpg`.
+- „Speichern" lädt das große JPEG als `<Originalname>.jpg` (über Blob-URLs, höchstens 4 gleichzeitig).
 - Bildgröße wird per JavaScript in die Bühne eingepasst, nie über die native Größe hinaus.
 
 ### 6.4 Stationen (Zeitleiste)

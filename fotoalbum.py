@@ -1228,7 +1228,7 @@ def cmd_build(args) -> None:
     esc = html.escape
     figuren, daten = [], []
     widget_daten: dict[str, dict] = {}   # Ausschnitte des JSON-Blocks, je Widget-Element (ARCHITEKTUR.md 3.5)
-    komponenten: list[str] = []
+    komponenten: list[str] = ["raster"]  # das Raster ist immer dabei (RASTER.md 10.2)
     fehlt_ohne_js: list[str] = []        # Teile, die ohne JavaScript fehlen (Hinweis, STATIONEN.md 10.1)
     stationen_html = ""
     if stationen:
@@ -1259,21 +1259,23 @@ def cmd_build(args) -> None:
                 komponenten.append("panorama")
             continue
         i += 1
+        bk = i + 1                                          # Bildnummer k (GRUNDANSICHT.md 4)
         breite = 100 if w >= h else round(100 * w / h, 2)   # Bild sitzt mittig im quadratischen Passepartout
         dateiname = e["pfad"].stem + ".jpg"
-        bdatum = datum_text(e["datum"]) if (e["datum"] and ein["bilddatum_anzeigen"]) else ""
-        alt = unterschrift or f"Foto {nr + 1}"
+        zeige_datum = bool(e["datum"] and ein["bilddatum_anzeigen"])
+        alt = unterschrift or f"Foto {bk}"
         cap = f'<figcaption>{esc(unterschrift)}</figcaption>' if unterschrift else ""
         figuren.append(
-            f'<figure class="foto" data-i="{i}" data-w="{w}" data-h="{h}" '
-            f'data-name="{esc(dateiname, quote=True)}" data-date="{esc(bdatum, quote=True)}">'
-            f'<div class="mat"><img style="width:{breite}%;aspect-ratio:{w}/{h}" alt="{esc(alt, quote=True)}" '
-            f'loading="lazy" decoding="async" '
+            f'<figure class="foto" id="foto-{bk}" data-w="{w}" data-h="{h}"'
+            + (f' data-datum="{e["datum"].isoformat()}"' if zeige_datum else "") +
+            f' data-name="{esc(dateiname, quote=True)}">'
+            f'<a class="mat" href="#gross-{bk}"><img id="vorschau-{bk}" style="width:{breite}%;aspect-ratio:{w}/{h}" '
+            f'alt="{esc(alt, quote=True)}" loading="lazy" decoding="async" '
             f'sizes="(max-width: 700px) 42vw, 300px" '
-            f'srcset="data:image/jpeg;base64,{e["klein"]} {e["kw"]}w, data:image/jpeg;base64,{e["gross"]} {e["gw"]}w" '
-            f'src="data:image/jpeg;base64,{e["klein"]}"></div>{cap}</figure>'
+            f'srcset="data:image/jpeg;base64,{e["klein"]} {e["kw"]}w, data:image/jpeg;base64,{e["gross"]} {e["gw"]}w">'
+            f'</a>{cap}</figure>'
         )
-        daten.append(f'<script type="text/plain" id="voll-{i}">{e["voll"]}</script>')
+        daten.append(eingebettet(f"voll-{bk}", e["voll"]))
 
     kopf = f"<h1>{esc(titel)}</h1>"
     if untertitel:
@@ -1287,8 +1289,8 @@ def cmd_build(args) -> None:
              .replace("%%CSS%%", CSS.replace("%%FONT400%%", FONT_400).replace("%%FONT600%%", FONT_600)
                       .replace("%%DARK_AUTO%%", dark_css(":root:not([data-theme=light])"))
                       .replace("%%DARK_SET%%", dark_css(":root[data-theme=dark]")))
-             .replace("%%JS%%", JS + komponenten_js(komponenten) + (UEBERGABE_JS if komponenten else ""))
-             .replace("%%WIDGETDATEN%%", widget_daten_json(widget_daten) if komponenten else "")
+             .replace("%%JS%%", JS + komponenten_js(komponenten, RUMPF_BRAUCHT) + UEBERGABE_JS)
+             .replace("%%WIDGETDATEN%%", widget_daten_json(widget_daten))
              .replace("%%TITEL%%", esc(titel))
              .replace("%%KOPF%%", kopf)
              .replace("%%HINWEIS%%", hinweis_ohne_js(fehlt_ohne_js))
@@ -1349,11 +1351,18 @@ KOMPONENTEN_BRAUCHEN = {"karte": ["format", "zeichnen"],
                         "wanderung": ["format", "symbole", "zeichnen", "zeitleiste"]}
 
 
-def komponenten_js(namen: list[str]) -> str:
-    """Liest die benutzten Web Components aus widgets/ (plus gemeinsame Hilfen) für die Einbettung."""
+# Gemeinsame Hilfen, die das alte Großansicht-Skript in JS braucht (Übergang bis C, RASTER.md 9)
+RUMPF_BRAUCHT = ["format"]
+
+
+def komponenten_js(namen: list[str], rumpf: list[str] = ()) -> str:
+    """Liest die benutzten Web Components aus widgets/ (plus gemeinsame Hilfen) für die Einbettung.
+
+    rumpf: gemeinsame Hilfen, die zusätzlich der Rumpf braucht.
+    """
     if not namen:
         return ""
-    gemeinsam = ["einbettung"] + sorted({g for n in namen for g in KOMPONENTEN_BRAUCHEN.get(n, [])})
+    gemeinsam = ["einbettung"] + sorted({g for n in namen for g in KOMPONENTEN_BRAUCHEN.get(n, [])} | set(rumpf))
     dateien = [WIDGETS / "gemeinsam" / f"{g}.js" for g in gemeinsam] + [WIDGETS / n / f"{n}.js" for n in namen]
     teile = []
     for d in dateien:
@@ -1415,9 +1424,9 @@ h1{margin:0;font-size:60px;line-height:1.05;font-weight:600;letter-spacing:-.02e
 .seite>.thema{position:absolute;top:24px;right:28px}
 .raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,44%),1fr));gap:40px 24px}
 .foto{margin:0;display:flex;flex-direction:column;gap:12px;min-width:0}
-.mat{aspect-ratio:1;background:var(--mat);box-shadow:var(--mat-shadow);display:flex;align-items:center;justify-content:center;padding:9%}
+album-raster{display:block}
+.mat{aspect-ratio:1;background:var(--mat);box-shadow:var(--mat-shadow);display:flex;align-items:center;justify-content:center;padding:9%;color:inherit;cursor:zoom-in;-webkit-tap-highlight-color:transparent}
 .mat img{display:block;height:auto;max-width:100%;background:rgba(127,127,127,.18)}
-.js .mat{cursor:zoom-in}
 .pano{grid-column:1/-1;margin:0;display:flex;flex-direction:column;gap:12px;min-width:0}
 .pano-mat{background:var(--mat);box-shadow:var(--mat-shadow);padding:28px}
 album-panorama{display:block;position:relative;overflow:hidden;background:rgba(127,127,127,.18)}
@@ -1495,9 +1504,9 @@ TEMPLATE = f"""<!DOCTYPE html>
 %%HINWEIS%%
 %%STATIONEN%%
 %%KARTE%%
-<main class="raster">
+<album-raster><main class="raster">
 %%FOTOS%%
-</main>
+</main></album-raster>
 <footer>%%ANZAHL%%</footer>
 </div>
 </div>
@@ -1536,38 +1545,56 @@ function istDunkel(){var t=root.getAttribute("data-theme");if(t)return t==="dark
 })});
 window.addEventListener("storage",function(e){if(e.key===KEY&&(e.newValue==="dark"||e.newValue==="light"))root.setAttribute("data-theme",e.newValue)});
 
-/* ── Großansicht ── */
-var figs=[].slice.call(document.querySelectorAll(".foto")),lb=$("lb"),bild=$("lbBild"),buehne=$("lbBuehne");
-var akt=-1,ausloeser=null,urls={},reihenfolge=[],imVerlauf=false;
+/* ── Großansicht (bis zur Component <album-grossansicht>, RASTER.md 9) ──
+   öffnet sich auf das Ereignis "album-grossansicht" (GRUNDANSICHT 7.1), z. B. vom Raster */
+var lb=$("lb"),bild=$("lbBild"),buehne=$("lbBuehne");
+var liste=[],akt=-1,ausloeser=null,urls={},reihenfolge=[],imVerlauf=false;
 
-function vorschau(f){var t=f.querySelector("img").getAttribute("srcset").split(/\s+/);return t[2]||t[0]}
-function vollUrl(i){
-  if(urls[i])return urls[i];
-  var el=$("voll-"+i),bin=atob(el.textContent.trim()),n=bin.length,a=new Uint8Array(n);
+function url(id){try{return id&&window.AlbumEinbettung?AlbumEinbettung.bildUrl(id):null}catch(e){return null}}
+/* Sofortbild: bei einem <img> mit srcset der größte Eintrag (die 1280er), nicht das gerade gezeigte */
+function vorschauUrl(id){
+  var el=id&&document.getElementById(id),s=el&&el.tagName==="IMG"&&el.getAttribute("srcset");
+  if(s){
+    var t=s.trim().split(/\s+/),best=null,bw=-1;
+    for(var k=0;k<t.length;k+=2){var w=parseFloat(t[k+1])||0;if(w>bw){bw=w;best=t[k]}}
+    if(best)return best;
+  }
+  return url(id);
+}
+/* Speichern: Data-URL als Blob-URL (große Data-URLs als Download sind in manchen Browsern begrenzt) */
+function speicherUrl(id){
+  if(urls[id])return urls[id];
+  var u=url(id);if(!u||u.slice(0,5)!=="data:")return u;
+  var i=u.indexOf(","),bin=atob(u.slice(i+1)),n=bin.length,a=new Uint8Array(n);
   for(var k=0;k<n;k++)a[k]=bin.charCodeAt(k);
-  urls[i]=URL.createObjectURL(new Blob([a],{type:"image/jpeg"}));
-  reihenfolge.push(i);
-  while(reihenfolge.length>4){var alt=reihenfolge.shift();if(alt===akt){reihenfolge.push(alt);continue}URL.revokeObjectURL(urls[alt]);delete urls[alt]}
-  return urls[i];
+  urls[id]=URL.createObjectURL(new Blob([a],{type:u.slice(5,i).split(";")[0]||"image/jpeg"}));
+  reihenfolge.push(id);
+  while(reihenfolge.length>4){var alt=reihenfolge.shift();URL.revokeObjectURL(urls[alt]);delete urls[alt]}
+  return urls[id];
 }
 function einpassen(){
   if(akt<0)return;
-  var f=figs[akt],w=+f.getAttribute("data-w"),h=+f.getAttribute("data-h");
+  var b=liste[akt],w=b.breite,h=b.hoehe;
+  if(!(w>0&&h>0)){w=bild.naturalWidth;h=bild.naturalHeight}
+  if(!(w>0&&h>0))return;
   var pad=parseFloat(getComputedStyle(lb).getPropertyValue("--pad"))||0,r=buehne.getBoundingClientRect();
   var s=Math.min((r.width-2*pad)/w,(r.height-2*pad)/h,1);if(!(s>0))s=.01;
   bild.style.width=Math.round(w*s)+"px";bild.style.height=Math.round(h*s)+"px";
 }
+bild.addEventListener("load",function(){if(akt>=0&&!(liste[akt].breite>0))einpassen()});
 function zeige(i){
-  if(i<0||i>=figs.length)return;
-  akt=i;var f=figs[i],img=f.querySelector("img"),cap=f.querySelector("figcaption");
-  bild.src=vorschau(f);bild.alt=img.alt;
-  $("lbZahl").textContent=(i+1)+" / "+figs.length;
-  $("lbUnterschrift").textContent=cap?cap.textContent:"";
-  $("lbDatum").textContent=f.getAttribute("data-date")||"";
-  $("lbZurueck").disabled=i===0;$("lbWeiter").disabled=i===figs.length-1;
+  if(i<0||i>=liste.length)return;
+  akt=i;var b=liste[i],v=vorschauUrl(b.vorschau);
+  bild.style.width=bild.style.height="";
+  if(v)bild.src=v;else bild.removeAttribute("src");
+  bild.alt=b.unterschrift||"Foto "+(i+1);
+  $("lbZahl").textContent=(i+1)+" / "+liste.length;
+  $("lbUnterschrift").textContent=b.unterschrift||"";
+  $("lbDatum").textContent=b.datum&&window.AlbumFormat?AlbumFormat.datum(b.datum):"";
+  $("lbZurueck").disabled=i===0;$("lbWeiter").disabled=i===liste.length-1;
   einpassen();
-  /* großes Bild erst auf Anfrage aus den eingebetteten Daten holen */
-  setTimeout(function(){if(akt!==i)return;try{var u=vollUrl(i),p=new Image();p.onload=function(){if(akt===i)bild.src=u};p.src=u}catch(e){}},30);
+  /* großes Bild erst nach dem Sofortbild holen */
+  setTimeout(function(){if(akt!==i)return;var u=url(b.bild);if(!u)return;var p=new Image();p.onload=function(){if(akt===i){bild.src=u;einpassen()}};p.src=u},30);
 }
 function auf(i,von){
   ausloeser=von||null;lb.hidden=false;root.style.overflow="hidden";zeige(i);$("lbZu").focus();
@@ -1582,11 +1609,10 @@ function zu(ausVerlauf){
 }
 window.addEventListener("popstate",function(){zu(true)});
 
-figs.forEach(function(f,i){
-  var m=f.querySelector(".mat");m.setAttribute("role","button");m.setAttribute("tabindex","0");
-  m.setAttribute("aria-label",f.querySelector("img").alt+" – groß anzeigen");
-  m.addEventListener("click",function(){auf(i,m)});
-  m.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();auf(i,m)}});
+document.addEventListener("album-grossansicht",function(e){
+  var d=e.detail;if(!d||!d.bilder||!d.bilder.length)return;
+  liste=d.bilder;var start=Math.max(0,Math.min(d.start|0,liste.length-1));
+  if(lb.hidden)auf(start,e.composedPath?e.composedPath()[0]:e.target);else zeige(start);
 });
 $("lbZu").addEventListener("click",function(){zu(false)});
 $("lbZurueck").addEventListener("click",function(){zeige(akt-1)});
@@ -1594,7 +1620,7 @@ $("lbWeiter").addEventListener("click",function(){zeige(akt+1)});
 buehne.addEventListener("click",function(e){if(e.target===buehne)zu(false)});
 $("lbSpeichern").addEventListener("click",function(){
   if(akt<0)return;
-  try{var a=document.createElement("a");a.href=vollUrl(akt);a.download=figs[akt].getAttribute("data-name");document.body.appendChild(a);a.click();a.remove()}catch(e){}
+  try{var b=liste[akt],a=document.createElement("a");a.href=speicherUrl(b.bild);a.download=b.name||"foto.jpg";document.body.appendChild(a);a.click();a.remove()}catch(e){}
 });
 document.addEventListener("keydown",function(e){
   if(lb.hidden)return;

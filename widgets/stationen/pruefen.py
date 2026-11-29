@@ -109,9 +109,10 @@ def teil_python(ordner: Path) -> None:
     pruefe("Album mit Stationen: keine alte Zeitleiste mehr im HTML", 'class="zeitleiste"' not in mit)
 
     ohne = album(ordner / "ohne", "")
+    # Seit dem Raster (RASTER.md 9) hat jedes Album den JSON-Block und Code; hier zählt, dass nichts der Stationen da ist
     pruefe("Album ohne Stationen: kein Abschnitt, keine Daten, kein Hinweis, kein Code",
-           "<album-abschnitt" not in ohne and "album-daten" not in ohne and "<noscript>" not in ohne
-           and "customElements" not in ohne)
+           "<album-abschnitt" not in ohne and '"stationen"' not in ohne and "<noscript>" not in ohne
+           and 'customElements.define("album-stationen"' not in ohne and 'customElements.define("album-abschnitt"' not in ohne)
 
     beides = album(ordner / "beides", readme_stationen(), panorama=True)
     w = widgetdaten(beides)
