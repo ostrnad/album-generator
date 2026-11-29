@@ -3,8 +3,8 @@
 **Stand: in Umsetzung.** Umgesetzt sind das Panorama (Version 1.6, `widgets/panorama/`), die
 Wanderung (Version 1.7, `widgets/wanderung/`, noch nicht an die `album.toml` angeschlossen) und die Stationen
 samt einklappbarem Abschnitt (Version 1.8, `widgets/stationen/`, `widgets/abschnitt/`,
-[STATIONEN.md](STATIONEN.md)); alle übrigen Teile stecken noch in `fotoalbum.py`. Die Karte ist als nächstes
-Widget beschrieben, mit Plan ([KARTE.md](KARTE.md)). Die Entscheidungen stehen in Abschnitt 2, ihre Herleitung in Abschnitt 8. Was
+[STATIONEN.md](STATIONEN.md)) und die Karte (Version 1.9, `widgets/karte/`, [KARTE.md](KARTE.md)); alle übrigen
+Teile (Raster, Großansicht) stecken noch in `fotoalbum.py`. Die Entscheidungen stehen in Abschnitt 2, ihre Herleitung in Abschnitt 8. Was
 erst bei der Umsetzung festgelegt wird, steht in 8.10. Zum Vorgehen siehe Abschnitt 10.
 
 Dieses Dokument beschreibt, wie die erzeugte Seite künftig aufgebaut ist und wie der Bau sie zusammensetzt.
@@ -184,7 +184,7 @@ Bisherige Teile und was aus ihnen wird:
 | Fotoraster | 6.1 | Component | vollständig | vollständig, alle Fotos der Galerie |
 | Großansicht | 6.3 | Component | nicht vorhanden | einfach, per `:target` (3.1) |
 | Stationen | 6.4, 6.5, STATIONEN.md | Component (seit 1.8), in `<album-abschnitt>` | vollständig, einklappbar | nichts, dafür der Hinweis (3.2) |
-| Karte mit Wegpunkten | 6.5, 6.6 | Component | vollständig, einklappbar | nichts |
+| Karte mit Wegpunkten | 6.5, 6.6, KARTE.md | Component (seit 1.9), in `<album-abschnitt>` | vollständig, einklappbar | nichts, dafür der Hinweis (3.2) |
 | Panorama | 6.7, PANORAMA.md | Component | flacher Streifen | gewöhnliches Foto im Raster, ohne Großansicht |
 | Wanderung | WANDERUNG.md | Component (nur Testseite) | – | nichts (WANDERUNG 13.1) |
 
@@ -388,12 +388,20 @@ Mit den Stationen festgelegt (STATIONEN.md):
   ausgeschaltet. Die Fotos sind vollständig zu sehen, es fehlen aber …" mit den fehlenden Teilen, die der Bau
   nennt (`hinweis_ohne_js`).
 
+Mit der Karte festgelegt (KARTE.md):
+
+- Gemeinsame Formate `widgets/gemeinsam/format.js` (`window.AlbumFormat`: `datum`, `zeitraum`, `zahl`, `km`,
+  `meter`, `dauer`). Gegenstück in Python sind `datum_text` und `zeitraum_text`; `widgets/karte/pruefen.py`
+  prüft beide gegeneinander (5).
+- Ein Bild, das ein Widget aus Kacheln fertig zusammengesetzt bekommt (Kartenbild), steht als `<script>`-Block
+  mit `id` `karte-1` (3.4).
+
 ## 9. Bei der Umsetzung anzupassen
 
 - SPEC.md: Grundsatz G2 durch G2′ ersetzen, Abschnitt 6.3 um die Großansicht ohne JavaScript ergänzen.
   Abschnitt 6.5 und 7 („Einklappen per Checkbox"): Der Grund dafür war G2; Stationen und Karte brauchen
-  künftig JavaScript, das Einklappen kann also per Skript geschehen. Für die Stationen erledigt (Version 1.8,
-  `<album-abschnitt>`); die Karte folgt mit ihrem Umbau.
+  künftig JavaScript, das Einklappen kann also per Skript geschehen. Erledigt mit `<album-abschnitt>` (Stationen
+  Version 1.8, Karte Version 1.9); `klappbar()` ist entfallen.
 - AGENTS.md: Aufbau von `fotoalbum.py`, Regel 2, Prüfen.
 - WANDERUNG.md: 13.1 widerspricht G2′ (dort Abschnittskopf und Kennzahlen ohne JavaScript, künftig nichts);
   13.1 und 13.4 an G2′ und die Component anpassen.

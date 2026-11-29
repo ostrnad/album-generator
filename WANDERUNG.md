@@ -576,7 +576,7 @@ als ISO-Text; Koordinaten der Route als Web-Mercator-Pixel bei Zoomstufe `welt_z
 
 | | |
 |---|---|
-| Datei | `widgets/wanderung/wanderung.js`, braucht aus `widgets/gemeinsam/` `einbettung.js`, `symbole.js`, `zeichnen.js` und `zeitleiste.js` (STATIONEN.md 8) |
+| Datei | `widgets/wanderung/wanderung.js`, braucht aus `widgets/gemeinsam/` `einbettung.js`, `symbole.js`, `zeichnen.js`, `zeitleiste.js` (STATIONEN.md 8) und `format.js` (KARTE.md 8.1) |
 | Element | `<album-wanderung>` |
 | Eingabe | Eigenschaft `daten` (15.2); im Album gesetzt aus `album-daten`, Schlüssel im Attribut `data-daten` |
 | Inhalt | keiner (13.1) |
