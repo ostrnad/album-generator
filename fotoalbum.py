@@ -526,6 +526,22 @@ def klappbar(kennung: str, titel: str, inhalt: str) -> str:
             f'<div class="klapp-inhalt">{inhalt}</div></section>')
 
 
+def stationen_daten(cfg: dict) -> dict | None:
+    """Liest und prüft [[station]] und liefert den Ausschnitt für den JSON-Block (STATIONEN.md 4.1);
+    None, wenn es keine Stationen gibt."""
+    eintraege = []
+    for i, st in enumerate(cfg.get("station") or [], 1):
+        name, text = str(st.get("name", "")).strip(), str(st.get("text", "")).strip()
+        if not name and not text:
+            fehler(f"Station {i}: 'name' oder 'text' muss angegeben sein.")
+        symbol = str(st.get("symbol", "punkt")).strip().lower()
+        if symbol not in symbole():
+            fehler(f"Station {i}: unbekanntes Symbol {symbol!r}. Verfügbar: {', '.join(sorted(symbole()))}")
+        e = {"name": name, "text": text, "symbol": symbol}
+        eintraege.append({k: v for k, v in e.items() if v})
+    return {"version": 1, "eintraege": eintraege} if eintraege else None
+
+
 def stationen_html(cfg: dict) -> str:
     """Liest [[station]] und liefert die Zeitleiste (leer, wenn es keine Stationen gibt)."""
     esc = html.escape
@@ -1284,7 +1300,8 @@ def widget_daten_json(widget_daten: dict) -> str:
 
 
 # Gemeinsame Hilfen aus widgets/gemeinsam/, die eine Component außer einbettung.js braucht
-KOMPONENTEN_BRAUCHEN = {"wanderung": ["symbole", "zeichnen", "zeitleiste"]}
+KOMPONENTEN_BRAUCHEN = {"stationen": ["symbole", "zeichnen", "zeitleiste"],
+                        "wanderung": ["symbole", "zeichnen", "zeitleiste"]}
 
 
 def komponenten_js(namen: list[str]) -> str:

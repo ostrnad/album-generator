@@ -1,0 +1,137 @@
+# Testfälle der Stationen (STATIONEN.md 15). Synthetisch; die Testseite und das Prüfskript lesen diese Datei.
+# Jeder [[fall]] enthält [[fall.station]]-Blöcke genau wie [[station]] in der album.toml und läuft durch
+# fotoalbum.stationen_daten. Mit json = true werden die Stationen ungeprüft als JSON übergeben (fremde Seite).
+
+[[fall]]
+name = "beispiel"
+beschreibung = "Die Stationen aus README.md"
+
+  [[fall.station]]
+  name = "Ferienwohnung"
+  text = "Dorfstraße 1 in Musterdorf"
+  symbol = "haus"
+
+  [[fall.station]]
+  name = "Tag 1"
+  text = "Wanderung zum See"
+
+[[fall]]
+name = "symbole"
+beschreibung = "Jedes Symbol der Tabelle einmal, dazu punkt; Großschreibung im Symbolnamen"
+
+  [[fall.station]]
+  name = "punkt"
+  text = "Einfacher Punkt (Standard)"
+
+  [[fall.station]]
+  name = "start"
+  text = "Aufbruch am Parkplatz"
+  symbol = "start"
+
+  [[fall.station]]
+  name = "haus"
+  text = "Ferienwohnung am Hafen"
+  symbol = "Haus"
+
+  [[fall.station]]
+  name = "tasse"
+  text = "Kaffee in der Bäckerei"
+  symbol = "tasse"
+
+  [[fall.station]]
+  name = "berg"
+  text = "Auf den Gipfel"
+  symbol = "berg"
+
+  [[fall.station]]
+  name = "bett"
+  text = "Übernachtung auf der Hütte"
+  symbol = "bett"
+
+  [[fall.station]]
+  name = "flagge"
+  text = "Ziel erreicht"
+  symbol = "flagge"
+
+  [[fall.station]]
+  name = "kamera"
+  text = "Fotostopp am Aussichtspunkt"
+  symbol = "KAMERA"
+
+[[fall]]
+name = "nur-name-nur-text"
+beschreibung = "Einträge nur mit Name, nur mit Text, gemischt; Zahl als Name"
+
+  [[fall.station]]
+  name = "Nur ein Name"
+
+  [[fall.station]]
+  text = "Nur ein Text, ohne Namen darüber"
+  symbol = "tasse"
+
+  [[fall.station]]
+  name = 2026
+  text = "Eine Zahl als Name"
+
+  [[fall.station]]
+  text = "Wieder nur Text"
+
+[[fall]]
+name = "lang"
+beschreibung = "Langer Text, sehr lange Wörter (Umbruch), viele Einträge, Sonderzeichen"
+
+  [[fall.station]]
+  name = "Montag"
+  text = "Anreise mit dem Zug über München und Innsbruck, dann weiter mit dem Bus bis ins Tal. Am Abend ein erster kurzer Spaziergang durch das Dorf und Abendessen im Gasthof gegenüber der Kirche."
+  symbol = "start"
+
+  [[fall.station]]
+  name = "Dienstag"
+  text = "Donaudampfschifffahrtsgesellschaftskapitänsmützenabzeichensammlung und Rindfleischetikettierungsüberwachungsaufgabenübertragungsgesetz"
+
+  [[fall.station]]
+  name = "Mittwoch <b>kein HTML</b>"
+  text = "Sonderzeichen & \"Anführungszeichen\" < > bleiben Text"
+  symbol = "berg"
+
+  [[fall.station]]
+  name = "Donnerstag"
+  text = "Ruhetag"
+  symbol = "tasse"
+
+  [[fall.station]]
+  name = "Freitag"
+  text = "Rundweg um den See"
+
+  [[fall.station]]
+  name = "Samstag"
+  text = "Hüttenübernachtung"
+  symbol = "bett"
+
+  [[fall.station]]
+  name = "Sonntag"
+  text = "Abstieg und Heimreise"
+  symbol = "flagge"
+
+[[fall]]
+name = "einer"
+beschreibung = "Eine einzige Station: keine Linie"
+
+  [[fall.station]]
+  name = "Tag 1"
+  text = "Nur dieser eine Eintrag"
+  symbol = "haus"
+
+[[fall]]
+name = "unbekannt"
+beschreibung = "JSON wie von einer fremden Seite mit unbekanntem und fehlendem Symbol: beide als Punkt"
+json = true
+
+  [[fall.station]]
+  name = "Unbekannt"
+  text = "Symbol 'rakete' gibt es nicht"
+  symbol = "rakete"
+
+  [[fall.station]]
+  name = "Ohne Symbol"
+  text = "Kein Feld symbol im JSON"
