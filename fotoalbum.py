@@ -44,7 +44,7 @@ try:
 except ModuleNotFoundError:
     HEIF_OK = False
 
-VERSION = "1.7"
+VERSION = "1.8"
 CONFIG_NAME = "album.toml"
 JPEG_EXT = {".jpg", ".jpeg"}
 HEIC_EXT = {".heic", ".heif"}
@@ -540,30 +540,6 @@ def stationen_daten(cfg: dict) -> dict | None:
         e = {"name": name, "text": text, "symbol": symbol}
         eintraege.append({k: v for k, v in e.items() if v})
     return {"version": 1, "eintraege": eintraege} if eintraege else None
-
-
-def stationen_html(cfg: dict) -> str:
-    """Liest [[station]] und liefert die Zeitleiste (leer, wenn es keine Stationen gibt)."""
-    esc = html.escape
-    zeilen = []
-    for i, st in enumerate(cfg.get("station") or [], 1):
-        name, text = str(st.get("name", "")).strip(), str(st.get("text", "")).strip()
-        if not name and not text:
-            fehler(f"Station {i}: 'name' oder 'text' muss angegeben sein.")
-        symbol = str(st.get("symbol", "punkt")).strip().lower()
-        if symbol not in symbole():
-            fehler(f"Station {i}: unbekanntes Symbol {symbol!r}. Verfügbar: {', '.join(sorted(symbole()))}")
-        if symbole()[symbol] is None:
-            marke = '<span class="zl-punkt"></span>'
-        else:
-            marke = ('<span class="zl-symbol"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" '
-                     f'stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">{symbole()[symbol]}</svg></span>')
-        n = f'<span class="zl-name">{esc(name)}</span>' if name else ""
-        t = f'<span class="zl-text">{esc(text)}</span>' if text else ""
-        zeilen.append(f'<li>{marke}<div class="zl-eintrag">{n}{t}</div></li>')
-    if not zeilen:
-        return ""
-    return klappbar("stationen", "Stationen", f'<ol class="zeitleiste">{"".join(zeilen)}</ol>')
 
 
 # ───────────────────────────── Wanderung (Aufbereitung, WANDERUNG.md 4) ─────────────────────────────
@@ -1181,7 +1157,7 @@ def cmd_build(args) -> None:
         if isinstance(bw, bool) or not isinstance(bw, (int, float)) or not 10 <= bw <= 150:
             fehler(f"Bild {i} ({name}): panorama_bildwinkel muss zwischen 10 und 150 Grad liegen.")
 
-    stationen = stationen_html(cfg)
+    stationen = stationen_daten(cfg)
     karte = karte_html(cfg)
     if karte:
         karte = klappbar("karte", "Karte", karte)
@@ -1211,6 +1187,14 @@ def cmd_build(args) -> None:
     figuren, daten = [], []
     widget_daten: dict[str, dict] = {}   # Ausschnitte des JSON-Blocks, je Widget-Element (ARCHITEKTUR.md 3.5)
     komponenten: list[str] = []
+    fehlt_ohne_js: list[str] = []        # Teile, die ohne JavaScript fehlen (Hinweis, STATIONEN.md 10.1)
+    stationen_html = ""
+    if stationen:
+        widget_daten["stationen"] = stationen
+        komponenten += ["abschnitt", "stationen"]
+        fehlt_ohne_js.append("die Stationen")
+        stationen_html = ('<album-abschnitt titel="Stationen"><album-stationen data-daten="stationen">'
+                          '</album-stationen></album-abschnitt>')
     i = -1
     for nr, e in enumerate(eintraege):
         w, h = e["w"], e["h"]
@@ -1257,7 +1241,8 @@ def cmd_build(args) -> None:
              .replace("%%WIDGETDATEN%%", widget_daten_json(widget_daten) if komponenten else "")
              .replace("%%TITEL%%", esc(titel))
              .replace("%%KOPF%%", kopf)
-             .replace("%%STATIONEN%%", stationen)
+             .replace("%%HINWEIS%%", hinweis_ohne_js(fehlt_ohne_js))
+             .replace("%%STATIONEN%%", stationen_html)
              .replace("%%KARTE%%", karte)
              .replace("%%ANZAHL%%", anzahl))
     vor, nach = seite.split("%%FOTOS%%")
@@ -1275,6 +1260,15 @@ def cmd_build(args) -> None:
     if groesse > 250_000_000:
         print("Hinweis: Die Datei ist sehr groß; auf Handys kann das Öffnen dauern oder scheitern.\n"
               "         Kleiner wird sie mit einem niedrigeren Wert für 'vollbild' oder 'qualitaet_vollbild'.")
+
+
+def hinweis_ohne_js(teile: list[str]) -> str:
+    """Hinweis, der nur ohne JavaScript erscheint und die dann fehlenden Teile nennt (ARCHITEKTUR.md 3.2)."""
+    if not teile:
+        return ""
+    liste = teile[0] if len(teile) == 1 else ", ".join(teile[:-1]) + " und " + teile[-1]
+    return (f'<noscript><p class="ohne-js"><span>JavaScript ist ausgeschaltet. Die Fotos sind vollständig zu sehen, '
+            f'es fehlen aber {html.escape(liste)}.</span></p></noscript>')
 
 
 def eingebettet(kennung: str, b64: str, typ: str = "image/jpeg") -> str:
@@ -1387,14 +1381,9 @@ footer{font-size:15px;color:var(--muted);text-align:center}
 .klapp-pfeil{transition:transform .2s}
 @media (min-width:701px){.klapp-box:checked~.klapp-inhalt{display:none}.klapp-box:not(:checked)~.klapp-kopf .klapp-pfeil{transform:rotate(180deg)}}
 @media (max-width:700px){.klapp-box:not(:checked)~.klapp-inhalt{display:none}.klapp-box:checked~.klapp-kopf .klapp-pfeil{transform:rotate(180deg)}}
-.zeitleiste{list-style:none;margin:0 auto;padding:0 0 0 14px;max-width:720px}
-.zeitleiste li{position:relative;border-left:2px solid var(--linie);padding:0 0 20px 30px}
-.zeitleiste li:last-child{border-left-color:transparent;padding-bottom:0}
-.zl-punkt{position:absolute;left:-7px;top:3px;width:12px;height:12px;border-radius:999px;background:var(--fg);box-shadow:0 0 0 4px var(--bg)}
-.zl-symbol{position:absolute;left:-15px;top:-5px;width:28px;height:28px;border-radius:999px;background:var(--btn-bg);color:var(--btn-fg);display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 4px var(--bg)}
-.zl-eintrag{display:flex;flex-direction:column;gap:2px}
-.zl-name{font-size:13px;font-weight:600;color:var(--muted)}
-.zl-text{font-size:16px;line-height:1.45;overflow-wrap:anywhere}
+album-abschnitt:not(:defined),album-stationen:not(:defined){display:none}
+.ohne-js{margin:0;text-align:center}
+.ohne-js span{display:inline-block;max-width:720px;font-size:15px;color:var(--muted);border:1px solid var(--muted);border-radius:22px;padding:8px 18px;text-wrap:balance}
 .karte{background:var(--mat);box-shadow:var(--mat-shadow);padding:28px}
 .karte-bild{position:relative;aspect-ratio:3/2;overflow:hidden;background:rgba(127,127,127,.18)}
 .karte-bild>img{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -1426,8 +1415,7 @@ figcaption,footer{font-size:13px}
 .karte{padding:12px}
 .klapp{gap:20px}
 .klapp-kopf{font-size:14px}
-.zeitleiste li{padding:0 0 16px 24px}
-.zl-text{font-size:15px}
+.ohne-js span{font-size:13px;padding:6px 14px}
 .pano-mat{padding:12px}
 .wegpunkte{margin-top:16px;gap:12px}
 }
@@ -1482,6 +1470,7 @@ TEMPLATE = f"""<!DOCTYPE html>
 {THEMA_BTN}
 <div class="inhalt">
 <header>%%KOPF%%</header>
+%%HINWEIS%%
 %%STATIONEN%%
 %%KARTE%%
 <main class="raster">

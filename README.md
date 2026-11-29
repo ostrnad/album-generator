@@ -5,7 +5,7 @@ CSS und JavaScript sind eingebettet; neben der HTML-Datei gibt es keine weiteren
 
 Ausgelegt auf etwa 30–40 Bilder pro Album, für Desktop und Handy, mit hellem und dunklem Design.
 
-Stand: Version `1.7`.
+Stand: Version `1.8`.
 
 ## Voraussetzungen
 
@@ -105,13 +105,14 @@ lon = 8.56780                 # Pflicht
 - **Raster** im Passepartout-Design: 3 Spalten am Desktop, 2 am Handy, Bildunterschriften unter dem Bild
 - **Großansicht** mit Blättern (Pfeile, Tastatur, Wischen), Zähler, Unterschrift, Datum und „Speichern"
 - **Hell/Dunkel** nach Systemeinstellung, mit Umschalter; die Wahl wird im Browser gemerkt
-- **Stationen** als Zeitleiste mit Symbol pro Eintrag
+- **Stationen** als Zeitleiste mit Symbol pro Eintrag ([STATIONEN.md](STATIONEN.md)); brauchen JavaScript
 - **Einklappbar:** Stationen und Karte lassen sich getrennt ein- und ausklappen; am Desktop sind sie
-  standardmäßig offen, am Handy zu (funktioniert ohne JavaScript)
+  standardmäßig offen, am Handy zu (die Karte auch ohne JavaScript)
 - **Karte** als eingebettetes Bild mit nummerierten Wegpunkten, wahlweise als Route verbunden
 - **Panorama** ([PANORAMA.md](PANORAMA.md)): hochkant aufgenommene, seitwärts geschwenkte Panoramen werden per WebGL entzerrt; Ziehen
   schwenkt, Plus/Minus, Doppelklick oder zwei Finger zoomen
-- **Ohne JavaScript** bleiben Raster, Unterschriften, Karte und Hell/Dunkel nach System erhalten
+- **Ohne JavaScript** bleiben Raster, Unterschriften, Karte und Hell/Dunkel nach System erhalten; die
+  Stationen fehlen dann, ein Hinweis unter dem Kopf sagt das
 
 ## Testseiten der Widgets
 
