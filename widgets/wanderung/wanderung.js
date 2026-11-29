@@ -4,7 +4,7 @@
    Eingabe:  element.daten = Ausschnitt nach WANDERUNG.md 15.2 (erzeugt von fotoalbum.py, wanderung_daten).
              Kacheln und Fotos verweisen per id auf eingebettete Bilder (AlbumEinbettung, einbettung.js).
              Symbole kommen nur als Name; gezeichnet werden sie aus window.AlbumSymbole (symbole.js).
-   Braucht:  einbettung.js, symbole.js, zeichnen.js und zeitleiste.js aus widgets/gemeinsam/, vorher geladen.
+   Braucht:  einbettung.js, symbole.js, zeichnen.js, zeitleiste.js und format.js aus widgets/gemeinsam/, vorher geladen.
    Inhalt:   keiner; ohne JavaScript ist nichts zu sehen (ARCHITEKTUR.md 4, G2′).
    Aussehen: Farben über --fg, --muted, --mat, --mat-shadow, --btn-bg, --btn-fg, --nav-bg, --nav-shadow, --linie;
              --karte-filter dunkelt im Dunkelmodus das Kartenbild ab; Schrift über --album-schrift.
@@ -14,12 +14,11 @@
 (function(){
 "use strict";
 if(!window.customElements||customElements.get("album-wanderung"))return;
-if(!window.AlbumZeichnen||!window.AlbumZeitleiste){if(window.console)console.error("album-wanderung braucht zeichnen.js und zeitleiste.js");return}
+if(!window.AlbumZeichnen||!window.AlbumZeitleiste||!window.AlbumFormat){if(window.console)console.error("album-wanderung braucht zeichnen.js, zeitleiste.js und format.js");return}
 
 var OR="#E8590C",ORH="#F08C4A",ORD="#A63D08",GRUEN="#2B8A3E",ROT="#C92A2A";
 var TAGFARBE=[ORH,OR,ORD],TAGTEXT=["#1F2A24","#fff","#fff"];
 var MARKE_BG="#1F2A24",MARKE_FG="#FFFFFF";  /* Marken auf der Karte: in beiden Modi gleich (WANDERUNG.md 7.2) */
-var MONATE=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
 var RAND=36;           /* Platz zwischen Route und Kartenrand bei „Alles zeigen" (wie WANDERUNG_KARTE_RAND) */
 var BEHALTEN={bett:1,berg:1,flagge:1};  /* Halte, die in „Gesamt" ihr Symbol behalten (WANDERUNG.md 11.2) */
 
@@ -30,21 +29,8 @@ var I_PLUS=svg('<path d="M5 12h14M12 5v14"/>',18),I_MINUS=svg('<path d="M5 12h14
     I_X=svg('<path d="M6 6l12 12M18 6L6 18"/>',18),I_GROSS=svg('<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>',16),
     I_GRIFF=svg('<path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/>',18,2.2);
 
-/* ── Zahlen und Daten wie im Album (SPEC 4) ── */
-function zahl(v,st){var s=Math.abs(v).toFixed(st||0).split(".");s[0]=s[0].replace(/\B(?=(\d{3})+(?!\d))/g,".");return (v<0&&+s.join(".")?"−":"")+s.join(",")}
-function km(m){return zahl(m/1000,1)+" km"}
-function meter(h){return zahl(Math.round(h))+" m"}
-function dauer(s){var mi=Math.round(s/60);return Math.floor(mi/60)+":"+("0"+mi%60).slice(-2)+" h"}
-function datum(iso){var d=iso.split("-");return (+d[2])+". "+MONATE[+d[1]-1]+" "+d[0]}
-function zeitraum(a,b){
-  if(!a||!b)return a?datum(a):b?datum(b):"";
-  if(a>b){var t=a;a=b;b=t}
-  if(a===b)return datum(a);
-  var x=a.split("-"),y=b.split("-");
-  if(x[0]===y[0]&&x[1]===y[1])return (+x[2])+". – "+datum(b);
-  if(x[0]===y[0])return (+x[2])+". "+MONATE[+x[1]-1]+" – "+datum(b);
-  return datum(a)+" – "+datum(b);
-}
+/* ── Zahlen und Daten wie im Album (SPEC 4): gemeinsam in format.js ── */
+var F=window.AlbumFormat,zahl=F.zahl,km=F.km,meter=F.meter,dauer=F.dauer,datum=F.datum,zeitraum=F.zeitraum;
 function schritt(spanne,ziel){var r=spanne/ziel,p=Math.pow(10,Math.floor(Math.log10(r))),f=r/p;return (f<1.5?1:f<3?2:f<7?5:10)*p}
 
 var CSS=
