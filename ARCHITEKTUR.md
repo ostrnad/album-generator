@@ -4,9 +4,10 @@
 Wanderung (Version 1.7, `widgets/wanderung/`, noch nicht an die `album.toml` angeschlossen) und die Stationen
 samt einklappbarem Abschnitt (Version 1.8, `widgets/stationen/`, `widgets/abschnitt/`,
 [STATIONEN.md](STATIONEN.md)), die Karte (Version 1.9, `widgets/karte/`, [KARTE.md](KARTE.md)) und das Raster
-samt `[galerie]` und Großansicht ohne JavaScript (Version 1.10, `widgets/raster/`, [RASTER.md](RASTER.md)). Die
-Großansicht mit JavaScript steckt noch in `fotoalbum.py`; die gemeinsame Grundlage von Raster und Großansicht ist
-in [GRUNDANSICHT.md](GRUNDANSICHT.md) beschrieben. Die Entscheidungen stehen in Abschnitt 2, ihre Herleitung in Abschnitt 8. Was
+samt `[galerie]` und Großansicht ohne JavaScript (Version 1.10, `widgets/raster/`, [RASTER.md](RASTER.md)) und die
+Großansicht (Version 1.11, `widgets/grossansicht/`, [GROSSANSICHT.md](GROSSANSICHT.md)); die gemeinsame Grundlage
+von Raster und Großansicht ist in [GRUNDANSICHT.md](GRUNDANSICHT.md) beschrieben. Im Rumpf bleiben Schrift,
+Hell/Dunkel, Kopf und Fuß (2); offen ist nur noch der Anschluss der Wanderung (WANDERUNG 15.6). Die Entscheidungen stehen in Abschnitt 2, ihre Herleitung in Abschnitt 8. Was
 erst bei der Umsetzung festgelegt wird, steht in 8.10. Zum Vorgehen siehe Abschnitt 10.
 
 Dieses Dokument beschreibt, wie die erzeugte Seite künftig aufgebaut ist und wie der Bau sie zusammensetzt.
@@ -184,7 +185,7 @@ Bisherige Teile und was aus ihnen wird:
 | Hell/Dunkel samt Umschalter | 6.2 | Rumpf | Systemeinstellung, kein Umschalter | Systemeinstellung, kein Umschalter |
 | Schrift | 6.1 | Rumpf | vorhanden | vorhanden |
 | Fotoraster | 6.1, RASTER.md | Component (seit 1.10) | vollständig | vollständig, alle Fotos der Galerie |
-| Großansicht | 6.3 | Component (geplant) | nicht vorhanden | einfach, per `:target` (3.1, seit 1.10) |
+| Großansicht | 6.3, GROSSANSICHT.md | Component (seit 1.11) | nicht vorhanden | einfach, per `:target` (3.1, seit 1.10) |
 | Stationen | 6.4, 6.5, STATIONEN.md | Component (seit 1.8), in `<album-abschnitt>` | vollständig, einklappbar | nichts, dafür der Hinweis (3.2) |
 | Karte mit Wegpunkten | 6.5, 6.6, KARTE.md | Component (seit 1.9), in `<album-abschnitt>` | vollständig, einklappbar | nichts, dafür der Hinweis (3.2) |
 | Panorama | 6.7, PANORAMA.md | Component | flacher Streifen | gewöhnliches Foto im Raster, ohne Großansicht |

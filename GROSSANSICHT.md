@@ -1,9 +1,8 @@
 # GROSSANSICHT – Die Großansicht als Web Component
 
-**Stand: umgesetzt, noch nicht angeschlossen.** Vorhaben A aus [GRUNDANSICHT.md](GRUNDANSICHT.md): die
+**Stand: umgesetzt und angeschlossen (Version 1.11).** Vorhaben A aus [GRUNDANSICHT.md](GRUNDANSICHT.md): die
 Großansicht als Web Component `<album-grossansicht>` in `widgets/grossansicht/`, dazu der gemeinsame Teil
-`widgets/gemeinsam/knoepfe.js`. Angeschlossen ans Album wird sie erst in Vorhaben C; bis dahin läuft sie nur auf
-ihrer Testseite. Der Implementierungsplan (Abschnitt 14) ist abgearbeitet; was geprüft ist, steht in Abschnitt 12,
+`widgets/gemeinsam/knoepfe.js`. Angeschlossen ans Album in Vorhaben C (GRUNDANSICHT 13). Der Implementierungsplan (Abschnitt 14) ist abgearbeitet; was geprüft ist, steht in Abschnitt 12,
 offene Punkte in Abschnitt 13.
 
 Dieses Dokument beschreibt, was die Component tut und wie sie aussieht. Es baut auf dem Grunddesign in
@@ -276,23 +275,21 @@ selbst nach (`wanderung.js`: `I_ZURUECK`, `I_WEITER`, `I_X`, `.rund`; `panorama.
 | Zustand | Attribut `aktiv`, sobald die Component läuft; `offen`, solange sie offen ist (entfernen schließt) |
 | Seite | setzt beim Öffnen `overflow:hidden` am `<html>`, legt einen Eintrag im Verlauf an und hört auf `popstate`, `keydown` und `resize` (nur solange offen wirksam) |
 
-### 9.2 Im Album (Vorhaben C)
+### 9.2 Im Album (seit Version 1.11, Vorhaben C)
 
 ```html
 <album-grossansicht thema>…Großansicht ohne JavaScript (GRUNDANSICHT 5.2)…</album-grossansicht>
 ```
 
-- `KOMPONENTEN_BRAUCHEN["grossansicht"] = ["format", "knoepfe", "zeichnen"]`; bis dahin ergänzt die Testseite den
-  Eintrag nur zur Laufzeit.
+- `KOMPONENTEN_BRAUCHEN["grossansicht"] = ["format", "knoepfe", "zeichnen"]`.
 - Der Rumpf hört auf `album-thema` und schaltet um wie mit seinem eigenen Knopf.
-- Das alte `.lb`-HTML, die `.lb*`-Regeln, `.speichern`, `.nav` und der Abschnitt „Großansicht" in `JS` entfallen.
-  `.rund` bleibt für den Knopf des Rumpfs.
+- Das alte `.lb`-HTML, die `.lb*`-Regeln, `.speichern` und der Abschnitt „Großansicht" in `JS` sind entfallen.
+  `.rund` bleibt für den Knopf des Rumpfs, `.nav` für die Großansicht ohne JavaScript.
 - Die Großansicht steht in jedem Album mit mindestens einem Foto (Galerie oder Wanderung).
-- Das vorläufige CSS der Großansicht ohne JavaScript (`OHNE_JS_CSS`) und der Ersatz für das Raster
-  (`ERSATZ_JS`) in `widgets/grossansicht/testseite.py` werden durch das CSS des Rumpfs (B) bzw. `<album-raster>`
-  ersetzt.
-- Der Bildvergleich im Prüfskript vergleicht dann das Album mit der Component gegen die Testseite statt die alte
-  Großansicht gegen die neue; er bleibt so sinnvoll.
+- Die Testseite benutzt statt des vorläufigen CSS (`OHNE_JS_CSS`) und des Ersatzes für das Raster (`ERSATZ_JS`)
+  das CSS des Rumpfs, `fotoalbum.gross_figur` und `<album-raster>`.
+- Der Bildvergleich im Prüfskript vergleicht jetzt das Album mit der Component gegen die Testseite; das
+  Prüfskript prüft die Grundansicht zusätzlich am gebauten Beispielalbum.
 
 ### 9.3 Auf einer fremden Seite
 
@@ -378,18 +375,11 @@ genannte Alternative.
 
 ## 13. Offene Punkte
 
-- Wie das Raster den Auslöser setzt (Fokus beim Schließen, 7.1), legt B fest; die Component nimmt
-  `composedPath()[0]`.
 - Ob die unsichtbaren `<img loading="lazy">` der Großansicht ohne JavaScript mit JavaScript wirklich nie geladen
   werden, wird mit 36 Bildern geprüft (GRUNDANSICHT 11, Speicherbedarf).
 - Ob das Element vor dem Laden des Skripts kurz seinen Inhalt zeigt, hängt vom CSS des Rumpfs ab (B: Regeln nur
   mit `html:not(.js)` und `:target`); auf der Testseite geprüft.
-- **Für B:** Das `<img>` im Raster wiederholt heute die 480er Vorschau als `src`, obwohl sie schon in `srcset`
-  steht (Version 1.9, `cmd_build`); die Testseite macht es ebenso. Damit steht die 480er zweimal in der Datei,
-  entgegen „jedes Bild genau einmal" (GRUNDANSICHT 12). Das Prüfskript zählt deshalb je `<img>` jede Fassung
-  einmal.
-- Anschluss, Verweise in AGENTS.md, ARCHITEKTUR.md, SPEC.md, README.md und DESIGN.md sowie das erweiterte
-  `detail` der Wanderung: Vorhaben C.
+- Wanderung und Panorama auf `knoepfe.js` umstellen (8.2): nicht Teil von C, eigene Aufgabe.
 
 ## 14. Implementierungsplan
 

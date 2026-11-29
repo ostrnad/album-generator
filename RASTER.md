@@ -19,7 +19,8 @@ wiederholt von dort nur, was für die Umsetzung nötig ist. Weitere Grundlagen: 
   G2′ vollständig: Ohne JavaScript öffnet ein Klick auf ein Foto eine einfache Großansicht.
 - **Raster als Component:** `<album-raster>` übernimmt das HTML der Grundansicht und löst beim Klick auf ein
   Foto das Ereignis `album-grossansicht` aus (GRUNDANSICHT 7.1). Die Großansicht selbst ist Sache von A; bis C
-  hört das bisherige Großansicht-Skript auf das Ereignis (Abschnitt 9).
+  hörte das bisherige Großansicht-Skript auf das Ereignis (Abschnitt 9). Seit Version 1.11 tut das
+  `<album-grossansicht>`.
 - Aussehen von Raster und Großansicht mit JavaScript bleibt pixelgleich mit Version 1.9 (ARCHITEKTUR 2).
 
 ## 2. Begriffe
@@ -30,7 +31,7 @@ Wie GRUNDANSICHT 2: **Galerie**, **Foto** (ein `[[bild]]`, das kein Panorama ist
 | Begriff | Bedeutung |
 |---|---|
 | Verweis | ein Eintrag in `[galerie].bilder`; nennt ein `[[bild]]` über dessen `datei` |
-| altes Großansicht-Skript | die Großansicht in `JS` und `.lb` in `TEMPLATE` (Version 1.9); bleibt bis C |
+| altes Großansicht-Skript | die Großansicht in `JS` und `.lb` in `TEMPLATE` (Version 1.9); in Version 1.11 (C) entfallen |
 
 ## 3. Konfiguration: `[galerie]`
 
@@ -158,7 +159,6 @@ Die großen Base64-Blöcke werden weiter stückweise in die Datei geschrieben (S
 <album-raster><main class="raster">        ← %%FOTOS%%: je Foto bzw. Panorama ein <figure>
 </main></album-raster> <footer>
 <album-grossansicht> … </album-grossansicht> ← %%GROSS%%: je Foto der Galerie ein gross-k (neu)
-<div class="lb" …>                         ← altes Großansicht-HTML, bis C
 %%DATEN%% (pano-N, karte-1), %%WIDGETDATEN%%, <script>
 ```
 
@@ -323,6 +323,9 @@ bisher das Passepartout mit `role="button"` (`:focus-visible`).
 
 ## 9. Übergang: altes Großansicht-Skript
 
+*Abgeschlossen in Version 1.11:* Die Großansicht ist angeschlossen, das alte Skript und `RUMPF_BRAUCHT` sind
+entfallen (GRUNDANSICHT 13). Der Abschnitt beschreibt den Stand von Version 1.10.
+
 Solange A nicht angeschlossen ist (C), bleibt die alte Großansicht (`.lb` in `TEMPLATE`, Regeln `.lb*` in `CSS`,
 Skript in `JS`). B stellt das Skript so um, dass das Album nach B vollständig funktioniert, auch ohne A
 (GRUNDANSICHT 9):
@@ -371,8 +374,9 @@ Skript in `JS`). B stellt das Skript so um, dass das Album nach B vollständig f
 <album-grossansicht><div class="gross" id="gross-1">…</div>…</album-grossansicht>
 ```
 
-`komponenten` bekommt immer `raster`. `<album-grossansicht>` ist bis C ein unbekanntes Element; sein Inhalt
-bleibt mit JavaScript unsichtbar (`.gross` ist `display:none`).
+`komponenten` bekommt immer `raster`. Seit Version 1.11 steht `<album-grossansicht thema>`; die Component ersetzt
+mit JavaScript ihren Inhalt durch ihr Shadow DOM (GROSSANSICHT 4.3). In Version 1.10 war sie ein unbekanntes
+Element, dessen Inhalt mit JavaScript unsichtbar blieb (`.gross` ist `display:none`).
 
 ## 11. Allgemeines
 

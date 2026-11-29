@@ -1,6 +1,7 @@
 # GRUNDANSICHT – Fotoraster, Großansicht und Galerie
 
-**Stand: beschrieben und vom Nutzer bestätigt.** B ist umgesetzt (Version 1.10, [RASTER.md](RASTER.md)); A und C stehen aus. Dieses Dokument ist die gemeinsame Grundlage für drei Vorhaben,
+**Stand: umgesetzt.** B in Version 1.10 ([RASTER.md](RASTER.md)), A als Component ([GROSSANSICHT.md](GROSSANSICHT.md)),
+C (Anschluss) in Version 1.11, siehe Abschnitt 13. Dieses Dokument ist die gemeinsame Grundlage für drei Vorhaben,
 die zum Teil parallel laufen sollen (Abschnitt 9):
 
 - **A – Großansicht** als Web Component `<album-grossansicht>` (`widgets/grossansicht/`),
@@ -244,3 +245,21 @@ Gemeinsam für A, B und C, zusätzlich zu AGENTS.md:
 - Album ohne `[galerie]`: gleiche Fotos, gleiche Reihenfolge, gleiche Größe der Datei bis auf das HTML der
   Großansicht ohne JavaScript.
 - Jedes Bild genau einmal in der Datei (Zählung der Base64-Blöcke).
+
+## 13. Anschluss (C, Version 1.11)
+
+- Das Album bindet `<album-grossansicht thema>` um die Großansicht ohne JavaScript ein, sobald die Galerie
+  mindestens ein Foto hat; `KOMPONENTEN_BRAUCHEN["grossansicht"] = ["format", "knoepfe", "zeichnen"]`.
+- Der Rumpf hört auf `album-thema` (7.2) und schaltet um wie mit seinem eigenen Knopf.
+- Entfallen: das alte `.lb`-HTML in `TEMPLATE`, die Regeln `.lb*`, `.speichern`, `.zurueck`/`.weiter`, das
+  Großansicht-Skript in `JS`, `I_SAVE` und `RUMPF_BRAUCHT`. `.nav`, `I_PREV`, `I_NEXT` und `I_X` bleiben, weil die
+  Großansicht ohne JavaScript sie benutzt.
+- Die Wanderung schickt im Ereignis zusätzlich `vorschau`, `breite` und `hoehe` (7.1); `datum` und `name` kennt
+  ihr Datenformat bisher nicht. Ihre Testseite benutzt die echte Großansicht statt eines Ersatzes und bettet als
+  `gross` das große Bild ein.
+- Die Testseite der Großansicht benutzt `<album-raster>` und `fotoalbum.gross_figur` statt eigener Ersatzteile.
+- Geprüft in Chrome (Playwright): geöffnete Großansicht im Album pixelgleich mit Version 1.10 (Desktop und Handy,
+  hell und dunkel; erstes, hochkantes und letztes Foto); Hell/Dunkel-Knopf der Großansicht; Großansicht aus der
+  Wanderung; alle Prüfskripte. Die Seite selbst wich beim Bildvergleich um wenige Farbstufen in den
+  Rasterbildern ab, ebenso zwischen zwei Läufen desselben Stands (Verkleinern im Browser nicht ganz
+  deterministisch). Nicht geprüft: Safari, Firefox, echte Geräte.
