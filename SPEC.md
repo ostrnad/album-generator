@@ -1,7 +1,7 @@
 # SPEC – fotoalbum.py
 
 Verbindliche Beschreibung dessen, was das Tool tut und tun soll. Abschnitte 1–7 beschreiben den umgesetzten
-Stand (Version `1.11`), Abschnitt 8 die bekannten Lücken, Abschnitt 9 das Geplante mit offenen Entscheidungen.
+Stand (Version `1.12`), Abschnitt 8 die bekannten Lücken, Abschnitt 9 das Geplante mit offenen Entscheidungen.
 
 ## 1. Ziel und Grundsätze
 
@@ -51,11 +51,20 @@ Fehler enden mit `Fehler: …` und Exit-Code ≠ 0. Meldungen sind deutsch.
   (`WEGPUNKT_RADIUS_KM`) um das erste Foto der Gruppe werden ein Wegpunkt; Koordinate = Mittelwert, Datum =
   erstes Foto. Nicht aufeinanderfolgende Besuche desselben Orts bleiben getrennte Wegpunkte. Ohne GPS-Daten
   steht ein auskommentiertes Beispiel in der Datei.
+- **Wanderungen aus GPX** (seit Version 1.12): `.gpx`-Dateien im Ordner werden zu Wanderungen zusammengefasst
+  (eine Datei je Etappe), Fotos mit GPS bis 200 m neben der Route als `[[wanderung.foto]]` zugeordnet, dazu je
+  Wanderung eine Schätzung der Kartenkacheln als Kommentar. Regeln: [WANDERUNG.md](WANDERUNG.md) 3.3 und 3.4.
+  Eine GPX-Datei, die sich nicht lesen lässt, wird mit Hinweis übergangen. Ohne GPX-Dateien steht ein kurzer
+  Kommentar da.
 
 ## 4. `build` – Validierung
 
 - `titel` Pflicht. `datum` und `datum_von`/`datum_bis` schließen sich aus; ein Zeitraum braucht beide Enden.
 - Stationen: `name` oder `text` Pflicht; `symbol` muss in der Symbol-Tabelle stehen (6.4).
+- Wanderungen (seit Version 1.12, optional): `[[wanderung]]` mit `[[wanderung.etappe]]`, `[[wanderung.halt]]` und
+  `[[wanderung.foto]]`; Schlüssel und Fehlerfälle in [WANDERUNG.md](WANDERUNG.md) 3.1 und 3.2. Eine einfache
+  Tabelle `[wanderung]` statt `[[wanderung]]` ist ein Fehler. Verweist eine `[[wanderung.foto]]` auf eine `datei`,
+  die mehrfach in `[[bild]]` steht, ist das ein Fehler wie bei `[galerie]`.
 - Unbekannte Schlüssel in `[einstellungen]` und `[karte]` sind Fehler; Typen müssen zu den Defaults passen.
 - Es muss gelten: `vorschau_klein < vorschau_gross <= vollbild`.
 - Jede `datei` muss existieren (relativ zur `album.toml`). HEIC ohne `pillow-heif` ist ein Fehler.
@@ -77,11 +86,14 @@ Fehler enden mit `Fehler: …` und Exit-Code ≠ 0. Meldungen sind deutsch.
   Vorschau nur einmal in der Datei steht); das große Bild als `<img id="voll-k" loading="lazy">` mit data-URI in der
   Großansicht ohne JavaScript (`gross-k`, nach dem Raster), damit das Raster zuerst erscheint; es wird erst beim
   Öffnen dekodiert. k ist die
-  Bildnummer: die Fotos der Galerie ohne Panoramen, ab 1 ([GRUNDANSICHT.md](GRUNDANSICHT.md) 4).
+  Bildnummer: die Fotos der Galerie ohne Panoramen, ab 1, danach die Fotos, die nur eine Wanderung zeigt, in
+  Dateireihenfolge ([GRUNDANSICHT.md](GRUNDANSICHT.md) 4). Diese stehen nur als 1280er Vorschau und großes Bild in
+  `<script>`-Blöcken `vorschau-k` und `voll-k` am Ende des `<body>`.
 - Panorama: Breite ≤ `panorama_breite` (8192), als Base64 in `<script type="application/octet-stream"
   data-typ="image/jpeg" id="pano-N">` am Ende des `<body>` (ARCHITEKTUR.md 3.4). Dazu ein flacher Streifen
   mit höchstens 2560 px Breite (`PANO_VORSCHAU_BREITE`) als `<img>` mit data-URI im Raster.
-- Verarbeitet und eingebettet werden nur Bilder, auf die etwas verweist (ohne `[galerie]` alle), jedes einmal.
+- Verarbeitet und eingebettet werden nur Bilder, auf die etwas verweist (`[galerie]` oder eine Wanderung; ohne
+  `[galerie]` alle), jedes einmal.
 - Verarbeitung parallel in 4 Threads; Ausgabe wird stückweise geschrieben.
 
 ## 6. Die erzeugte Seite
@@ -145,7 +157,8 @@ Fehler enden mit `Fehler: …` und Exit-Code ≠ 0. Meldungen sind deutsch.
 
 ### 6.5 Einklappbare Abschnitte
 
-- Stationen und Karte (samt Wegpunkt-Liste) sind getrennt einklappbar, jeweils über eine Pille mit Pfeil.
+- Stationen, Karte (samt Wegpunkt-Liste) und jede Wanderung sind getrennt einklappbar, jeweils über eine Pille
+  mit Pfeil.
 - Standard: am Desktop offen, am Handy (≤ 700 px) zu. Bis zum ersten Klick folgt der Zustand der
   Fensterbreite, danach bleibt die Wahl. Der Zustand wird nicht gemerkt.
 - Umsetzung: Component `<album-abschnitt>` (STATIONEN.md 7), für die Stationen seit Version 1.8, für die Karte
@@ -175,6 +188,20 @@ Vollständig beschrieben in [PANORAMA.md](PANORAMA.md): Konfiguration, Aufbereit
 - Hochkant aufgenommene, seitwärts geschwenkte Panoramen (zylindrische Projektion) werden per WebGL entzerrt
   und lassen sich schwenken, neigen und zoomen; über die volle Breite des Rasters.
 - Ohne JavaScript oder WebGL steht ein flacher Streifen im Raster. Panoramen sind nicht Teil der Großansicht.
+
+### 6.8 Wanderungen
+
+Seit Version 1.12 im Album, vollständig beschrieben in [WANDERUNG.md](WANDERUNG.md). Kurz:
+
+- Je `[[wanderung]]` ein einklappbarer Abschnitt mit dem Titel als Pille, zwischen Karte und Raster, in der
+  Reihenfolge der `album.toml`. Darin die Web Component `<album-wanderung>`: Karte mit Route aus eingebetteten
+  Kacheln, Kennzahlen, Höhenprofil mit Regler, Fotos und Halte, ein- oder mehrtägig.
+- Die Fotos der Tour verweisen auf `[[bild]]` (9.6); im Raster stehende Fotos werden wiederverwendet, die übrigen
+  einmal eingebettet (5). Aus der Tour geöffnet, blättert die Großansicht durch die Fotos der Tour.
+- Kacheln: je Wanderung eigener Kachelserver (`kacheln`, Standard OpenStreetMap) und eigene Quellenangabe,
+  Zwischenspeicher und Abruf wie bei der Karte (6.6). Der Bau nennt Anzahl und Größe der Kacheln.
+- Ohne JavaScript ist von der Wanderung nichts zu sehen, auch nicht die Pille; der Hinweis unter dem Kopf nennt
+  sie (WANDERUNG.md 13.1).
 
 ## 7. Entscheidungen mit Begründung
 
@@ -225,6 +252,11 @@ Software-Rendering). **Nicht** geprüft:
   Großansicht pixelgleich mit Version 1.10 (Desktop, Handy, hell, dunkel; erstes, hochkantes und letztes Foto),
   Hell/Dunkel-Knopf über `album-thema`. Nicht geprüft: Safari, Firefox, echte Geräte, Speichern am iPhone
   (GROSSANSICHT.md 12)
+- Wanderungen im Album (Version 1.12): `init` und Bau nur mit synthetischen GPX-Dateien, Testfotos und dem
+  lokalen Kachelserver geprüft; Album in Chrome (Playwright) am Desktop und Handy, hell und dunkel, ohne
+  JavaScript, Großansicht aus der Tour. Nicht geprüft: echte Touren und Fotos vom Handy (GPS-Genauigkeit,
+  Zusammenfassen echter Mehrtagestouren), echte OpenStreetMap-Kacheln, Dateigröße bei langen Touren, Safari,
+  Firefox, echte Geräte (WANDERUNG.md 15.6)
 
 ## 9. Geplant
 
@@ -255,7 +287,7 @@ Bereits geklärt:
 Vorgesehenes Detail: Die HTML-Datei liegt im Bilderordner und nutzt relative, URL-kodierte Pfade; liegt die
 Ausgabe per `-o` woanders, bricht der verlinkte Modus mit Fehlermeldung ab.
 
-### 9.2 Route aus GPX-Datei (gewünscht)
+### 9.2 Route aus GPX-Datei (erledigt mit Version 1.12)
 
 Wegpunkte entlang eines GPX-Tracks verbinden statt per Luftlinie. Noch nicht spezifiziert.
 
@@ -272,12 +304,12 @@ Ausdrücklich nicht gewünscht: quer gehaltene und senkrecht geschwenkte Panoram
 - Grundfarbe pro Album wählbar
 - Automatisierte Tests (siehe AGENTS.md)
 
-### 9.5 Wanderungen aus GPX-Dateien (Widget umgesetzt, nicht angeschlossen)
+### 9.5 Wanderungen aus GPX-Dateien (seit Version 1.12 umgesetzt)
 
 Eigener Abschnitt pro Wanderung mit Karte, Höhenprofil, Regler, Fotos und Halten, ein- oder mehrtägig.
 Vollständig beschrieben in [WANDERUNG.md](WANDERUNG.md). Seit Version 1.7 gibt es die Component
-`<album-wanderung>` und die Aufbereitung in `fotoalbum.py`, zu sehen auf der Testseite. In der `album.toml`
-ist `[[wanderung]]` noch nicht verwendbar; was dafür fehlt, steht in WANDERUNG.md 15.6.
+`<album-wanderung>` und die Aufbereitung in `fotoalbum.py`; seit Version 1.12 ist `[[wanderung]]` in der
+`album.toml` verwendbar und `init` schlägt Wanderungen aus GPX-Dateien vor (6.8, WANDERUNG.md 15.6).
 
 Die Symbol-Tabelle (`widgets/gemeinsam/symbole.js`) hat seit Version 1.7 die Symbole `start`, `tasse`, `berg`, `bett`, `flagge` und
 `kamera`; sie stehen schon den Stationen (6.4) zur Verfügung.

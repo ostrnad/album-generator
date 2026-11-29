@@ -57,8 +57,8 @@ bilder = [
 - **Fehler:** Verweis auf eine Datei, die es in `[[bild]]` nicht gibt; dasselbe Bild zweimal in `bilder`;
   unbekannter Schlüssel in `[galerie]` oder an einem Eintrag; `bilder` fehlt oder ist leer; dieselbe `datei`
   mehrfach in `[[bild]]`, wenn ein Verweis darauf zeigt (SPEC 9.6).
-- **Warnung:** Ein `[[bild]]`, auf das nichts verweist, wird nicht verarbeitet und nicht eingebettet. Bis die
-  Wanderung angeschlossen ist, verweist nur `[galerie]` auf Bilder.
+- **Warnung:** Ein `[[bild]]`, auf das nichts verweist, wird nicht verarbeitet und nicht eingebettet. Verweisen
+  können `[galerie]` und seit Version 1.12 `[[wanderung.foto]]`.
 - **`init`** schreibt keine `[galerie]`, nur ein auskommentiertes Beispiel mit Erklärung (AGENTS.md Regel 8).
 
 ## 4. Bilder und `id`s
