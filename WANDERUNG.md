@@ -400,7 +400,7 @@ Detailkarte, „Unterwegs"-Liste.
 ## 10. „Unterwegs"-Liste
 
 - Überschrift „Unterwegs", mittig, gedämpft.
-- Aufbau wie die Zeitleiste der Stationen (SPEC 6.4): senkrechte Linie, Marke mit Symbol, darüber klein
+- Aufbau wie die Zeitleiste der Stationen, mit demselben gemeinsamen Baustein (STATIONEN.md 8.2): senkrechte Linie, Marke mit Symbol, darüber klein
   `km · Höhe`, darunter der Titel. Fotos zeigen rechts ein kleines Passepartout.
 - Halte zeigen `Titel – Text`.
 - Der ausgewählte Eintrag ist fett und hat einen orangen Ring um die Marke.
@@ -576,7 +576,7 @@ als ISO-Text; Koordinaten der Route als Web-Mercator-Pixel bei Zoomstufe `welt_z
 
 | | |
 |---|---|
-| Datei | `widgets/wanderung/wanderung.js`, braucht `widgets/gemeinsam/einbettung.js` und `widgets/gemeinsam/symbole.js` |
+| Datei | `widgets/wanderung/wanderung.js`, braucht aus `widgets/gemeinsam/` `einbettung.js`, `symbole.js`, `zeichnen.js` und `zeitleiste.js` (STATIONEN.md 8) |
 | Element | `<album-wanderung>` |
 | Eingabe | Eigenschaft `daten` (15.2); im Album gesetzt aus `album-daten`, Schlüssel im Attribut `data-daten` |
 | Inhalt | keiner (13.1) |

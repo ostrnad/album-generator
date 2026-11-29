@@ -4,6 +4,7 @@
    Eingabe:  element.daten = Ausschnitt nach WANDERUNG.md 15.2 (erzeugt von fotoalbum.py, wanderung_daten).
              Kacheln und Fotos verweisen per id auf eingebettete Bilder (AlbumEinbettung, einbettung.js).
              Symbole kommen nur als Name; gezeichnet werden sie aus window.AlbumSymbole (symbole.js).
+   Braucht:  einbettung.js, symbole.js, zeichnen.js und zeitleiste.js aus widgets/gemeinsam/, vorher geladen.
    Inhalt:   keiner; ohne JavaScript ist nichts zu sehen (ARCHITEKTUR.md 4, G2′).
    Aussehen: Farben über --fg, --muted, --mat, --mat-shadow, --btn-bg, --btn-fg, --nav-bg, --nav-shadow, --linie;
              --karte-filter dunkelt im Dunkelmodus das Kartenbild ab; Schrift über --album-schrift.
@@ -13,6 +14,7 @@
 (function(){
 "use strict";
 if(!window.customElements||customElements.get("album-wanderung"))return;
+if(!window.AlbumZeichnen||!window.AlbumZeitleiste){if(window.console)console.error("album-wanderung braucht zeichnen.js und zeitleiste.js");return}
 
 var OR="#E8590C",ORH="#F08C4A",ORD="#A63D08",GRUEN="#2B8A3E",ROT="#C92A2A";
 var TAGFARBE=[ORH,OR,ORD],TAGTEXT=["#1F2A24","#fff","#fff"];
@@ -21,7 +23,7 @@ var MONATE=["Januar","Februar","März","April","Mai","Juni","Juli","August","Sep
 var RAND=36;           /* Platz zwischen Route und Kartenrand bei „Alles zeigen" (wie WANDERUNG_KARTE_RAND) */
 var BEHALTEN={bett:1,berg:1,flagge:1};  /* Halte, die in „Gesamt" ihr Symbol behalten (WANDERUNG.md 11.2) */
 
-function svg(inhalt,gr,breite){return '<svg aria-hidden="true" width="'+gr+'" height="'+gr+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(breite||2)+'" stroke-linecap="round" stroke-linejoin="round">'+inhalt+"</svg>"}
+var Z=window.AlbumZeichnen,svg=Z.svg,esc=Z.esc;
 var I_PLUS=svg('<path d="M5 12h14M12 5v14"/>',18),I_MINUS=svg('<path d="M5 12h14"/>',18),
     I_ALLES=svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',18),
     I_ZURUECK=svg('<path d="M15 5l-7 7 7 7"/>',20),I_WEITER=svg('<path d="M9 5l7 7-7 7"/>',20),
@@ -43,7 +45,6 @@ function zeitraum(a,b){
   if(x[0]===y[0])return (+x[2])+". "+MONATE[+x[1]-1]+" – "+datum(b);
   return datum(a)+" – "+datum(b);
 }
-function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function schritt(spanne,ziel){var r=spanne/ziel,p=Math.pow(10,Math.floor(Math.log10(r))),f=r/p;return (f<1.5?1:f<3?2:f<7?5:10)*p}
 
 var CSS=
@@ -125,16 +126,9 @@ var CSS=
 ".liste h3{font-size:15px;font-weight:400;color:var(--muted,#4A584F);text-align:center;margin:0 0 18px}"+
 ".spalten{display:grid;grid-template-columns:repeat(var(--spalten,2),minmax(0,1fr));gap:0 40px;align-items:start}"+
 ".spalte h4{margin:0 0 12px;font-size:14px;font-weight:600}.spalte h4 span{font-weight:400;color:var(--muted,#4A584F);margin-left:8px;font-size:13px}"+
-".spalte ol{list-style:none;margin:0;padding:0}"+
-".spalte li{position:relative;display:flex;gap:16px;padding:0 0 18px 46px;cursor:pointer;min-height:58px}"+
-".spalte li::before{content:'';position:absolute;left:14px;top:4px;bottom:-4px;width:2px;background:var(--linie,rgba(74,88,79,.45))}"+
-".spalte li:last-child::before{display:none}"+
-".spalte li .mk{position:absolute;left:0;top:0;margin:0;width:30px;height:30px;background:var(--btn-bg,#1F2A24);color:var(--btn-fg,#fff);box-shadow:0 0 0 4px var(--mat,#fff)}"+
-".spalte li.an .mk{box-shadow:0 0 0 2px var(--mat,#fff),0 0 0 5px "+OR+"}"+
-".spalte .txt{flex:1;min-width:0;padding-top:2px}"+
-".spalte .txt small{display:block;font-size:13px;font-weight:600;color:var(--muted,#4A584F)}"+
-".spalte .txt span{display:block;font-size:16px;overflow-wrap:anywhere}"+
-".spalte li.an .txt span{font-weight:600}"+
+".spalte .zl{--zl-grund:var(--mat,#fff);--zl-marke:30px;--zl-marke-oben:0px;--zl-einzug:46px;--zl-abstand:18px;--zl-zeile:1.35;--zl-luft:0px;--zl-text-oben:2px;"+
+  "--zl-linie-oben:4px;--zl-linie-unten:-4px;--zl-min-hoehe:58px;--zl-auswahl:"+OR+"}"+
+".spalte .zl>li{cursor:pointer}"+
 ".spalte .mini{flex:none;width:52px;height:52px;background:var(--mat,#fff);box-shadow:var(--mat-shadow,0 1px 2px rgba(31,42,36,.12));padding:7px;display:flex;align-items:center;justify-content:center}"+
 ".spalte .mini img{max-width:100%;max-height:100%;display:block}"+
 /* Handy */
@@ -156,7 +150,7 @@ var CSS=
 ".liste{margin-top:32px}.liste h3{text-align:left}"+
 ".spalten{grid-template-columns:minmax(0,1fr)}"+
 ".spalte+.spalte{margin-top:12px}"+
-"}";
+"}"+AlbumZeitleiste.CSS;
 
 class AlbumWanderung extends HTMLElement{
   constructor(){
@@ -227,7 +221,7 @@ function aufbauen(host,D){
           eintraege:[],etappen:[],off:[],laenge:0,marken:[],plaketten:[],einpassen:false,hatHoehe:false};
 
   /* Symbol aus der gemeinsamen Tabelle (symbole.js); unbekannt oder ohne Tabelle: einfacher Punkt */
-  function symbolHtml(name,gr){var s=window.AlbumSymbole&&AlbumSymbole[name];return s?svg(s,gr||17,2.2):'<span class="pkt"></span>'}
+  function symbolHtml(name,gr){return Z.symbol(name,gr||17,2.2)||'<span class="pkt"></span>'}
   function eintragSymbol(e){return e.art==="foto"?"kamera":e.symbol||"punkt"}
   function etappenNr(e){return D.etappen.length>1?"Tag "+(e+1):""}
 
@@ -787,14 +781,14 @@ function aufbauen(host,D){
     elSpalten.innerHTML="";
     spalten.forEach(function(s){
       var d=document.createElement("div");d.className="spalte";
-      d.innerHTML=(s.kopf?"<h4>"+s.kopf+"</h4>":"")+"<ol></ol>";
+      d.innerHTML=(s.kopf?"<h4>"+s.kopf+"</h4>":"")+'<ol class="zl"></ol>';
       var ol=d.querySelector("ol");
       s.idx.forEach(function(i){
-        var e=st.eintraege[i].e,p=anStelle(st.eintraege[i].pos),li=document.createElement("li");
+        var e=st.eintraege[i].e,p=anStelle(st.eintraege[i].pos);
         var titel=e.art==="foto"?(e.unterschrift||"Foto"):[e.titel,e.text].filter(Boolean).join(" – ");
         var u=e.art==="foto"&&window.AlbumEinbettung&&AlbumEinbettung.bildUrl(e.vorschau);
-        li.innerHTML='<span class="mk">'+symbolHtml(eintragSymbol(e),14)+'</span><div class="txt"><small>'+km(e.m)+(p.h!=null?" · "+meter(p.h):"")+
-          "</small><span>"+esc(titel)+"</span></div>"+(e.art==="foto"?'<span class="mini">'+(u?'<img alt="" src="'+u+'">':"")+"</span>":"");
+        var li=AlbumZeitleiste.eintrag({symbol:eintragSymbol(e),punkt:"marke",strich:2.2,oben:km(e.m)+(p.h!=null?" · "+meter(p.h):""),
+          text:titel,rechts:e.art==="foto"?'<span class="mini">'+(u?'<img alt="" src="'+u+'">':"")+"</span>":""});
         li.addEventListener("click",function(){waehlen(i)});
         ol.appendChild(li);st.zeilen[i]=li;
       });
