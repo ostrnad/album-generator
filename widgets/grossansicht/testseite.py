@@ -31,7 +31,7 @@ sys.path.insert(0, str(HIER.parent / "gemeinsam"))
 import testseite as ts  # noqa: E402
 
 fa = ts.fa
-KOMPONENTEN = []
+KOMPONENTEN = ["grossansicht"]
 # Bis Vorhaben C den Eintrag in fotoalbum.py ergänzt (GROSSANSICHT.md 9.2), nur zur Laufzeit
 fa.KOMPONENTEN_BRAUCHEN.setdefault("grossansicht", ["format", "knoepfe", "zeichnen"])
 
