@@ -1,13 +1,14 @@
 # ARCHITEKTUR – Rumpfseite und Web Components
 
-**Stand: in Umsetzung.** Umgesetzt sind das Panorama (Version 1.6, `widgets/panorama/`), die
-Wanderung (Version 1.7, `widgets/wanderung/`, noch nicht an die `album.toml` angeschlossen) und die Stationen
+**Stand: umgesetzt.** Umgesetzt sind das Panorama (Version 1.6, `widgets/panorama/`), die
+Wanderung (Version 1.7, `widgets/wanderung/`, im Album seit Version 1.12) und die Stationen
 samt einklappbarem Abschnitt (Version 1.8, `widgets/stationen/`, `widgets/abschnitt/`,
 [STATIONEN.md](STATIONEN.md)), die Karte (Version 1.9, `widgets/karte/`, [KARTE.md](KARTE.md)) und das Raster
 samt `[galerie]` und Großansicht ohne JavaScript (Version 1.10, `widgets/raster/`, [RASTER.md](RASTER.md)) und die
 Großansicht (Version 1.11, `widgets/grossansicht/`, [GROSSANSICHT.md](GROSSANSICHT.md)); die gemeinsame Grundlage
 von Raster und Großansicht ist in [GRUNDANSICHT.md](GRUNDANSICHT.md) beschrieben. Im Rumpf bleiben Schrift,
-Hell/Dunkel, Kopf und Fuß (2); offen ist nur noch der Anschluss der Wanderung (WANDERUNG 15.6). Die Entscheidungen stehen in Abschnitt 2, ihre Herleitung in Abschnitt 8. Was
+Hell/Dunkel, Kopf und Fuß (2). Mit dem Anschluss der Wanderung (Version 1.12, WANDERUNG 15.6) ist der Umbau
+abgeschlossen. Die Entscheidungen stehen in Abschnitt 2, ihre Herleitung in Abschnitt 8. Was
 erst bei der Umsetzung festgelegt wird, steht in 8.10. Zum Vorgehen siehe Abschnitt 10.
 
 Dieses Dokument beschreibt, wie die erzeugte Seite künftig aufgebaut ist und wie der Bau sie zusammensetzt.
@@ -189,7 +190,7 @@ Bisherige Teile und was aus ihnen wird:
 | Stationen | 6.4, 6.5, STATIONEN.md | Component (seit 1.8), in `<album-abschnitt>` | vollständig, einklappbar | nichts, dafür der Hinweis (3.2) |
 | Karte mit Wegpunkten | 6.5, 6.6, KARTE.md | Component (seit 1.9), in `<album-abschnitt>` | vollständig, einklappbar | nichts, dafür der Hinweis (3.2) |
 | Panorama | 6.7, PANORAMA.md | Component | flacher Streifen | gewöhnliches Foto im Raster, ohne Großansicht |
-| Wanderung | WANDERUNG.md | Component (nur Testseite) | – | nichts (WANDERUNG 13.1) |
+| Wanderung | WANDERUNG.md | Component (seit 1.7, im Album seit 1.12), in `<album-abschnitt>` | – | nichts, dafür der Hinweis (WANDERUNG 13.1) |
 
 ## 5. Bau
 

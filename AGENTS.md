@@ -18,9 +18,9 @@ etwas am Aussehen änderst.
   Modus, die der Nutzer beantworten muss. Erst fragen, dann umsetzen.
   Für den Umbau auf Web Components gilt ARCHITEKTUR.md; Einzelheiten nach deren Abschnitt 8.10 mit dem
   Nutzer klären.
-- **Wanderungs-Widget:** Die Component (`widgets/wanderung/`) und die Aufbereitung in `fotoalbum.py` sind
-  umgesetzt, aber noch nicht an die `album.toml` angeschlossen (WANDERUNG.md 15.6). Den Anschluss erst nach
-  Auftrag des Nutzers umsetzen. Die Bergfex-Referenztour liegt in
+- **Wanderung:** Component (`widgets/wanderung/`), Aufbereitung in `fotoalbum.py` und Anschluss an die
+  `album.toml` samt Vorschlag in `init` sind umgesetzt (seit Version 1.12, WANDERUNG.md 15.6). Die
+  Bergfex-Referenztour liegt in
   `widgets/wanderung/testdaten/Natz_-_Schabs_Apfelweg.gpx` (WANDERUNG.md Entscheidung 15).
 - **Die `album.toml` bleibt rückwärtskompatibel (SPEC G6).** Würde eine Änderung eine bisher gültige
   Konfiguration brechen oder anders auswerten: nicht umsetzen, sondern zuerst ausdrücklich darauf hinweisen
@@ -36,8 +36,8 @@ Reihenfolge in der Datei (Zeilennummern verschieben sich, per `grep -n` suchen):
 |---|---|
 | Kopf | Imports, `VERSION`, `DEFAULTS`, `KARTE_DEFAULTS`, Konstanten |
 | Hilfsfunktionen | `fehler`, `symbole` (liest `widgets/gemeinsam/symbole.js`), `exif_lesen`, `ist_panorama`, `pano_bildwinkel_exif`, `entfernung_km`, `als_datum`, `datum_text`, `zeitraum_text` |
-| Schritt 1 | `cmd_init` – schreibt die `album.toml` zeilenweise |
-| Schritt 2 | `jpeg_bytes`, `bild_verarbeiten`, `kachel_laden`, `karte_rendern`, `karte_daten`, `stationen_daten`, `galerie_lesen`, `cmd_build` |
+| Schritt 1 | `wanderungen_vorschlagen` (GPX zusammenfassen, Fotos zuordnen, Kacheln schätzen), `cmd_init` – schreibt die `album.toml` zeilenweise |
+| Schritt 2 | `jpeg_bytes`, `bild_verarbeiten`, `kachel_laden`, `karte_rendern`, `karte_daten`, `stationen_daten`, `galerie_lesen`; Wanderung: `WANDERUNG_DEFAULTS` und Konstanten, `gpx_lesen`, `etappe_aufbereiten`, `steigungen`, `naechster_routenpunkt`, `wanderung_zoom`, `route_kacheln`, `wanderung_ansichten`, `kacheln_jpeg`, `wanderung_daten`; dann `cmd_build` |
 | Einbettung | `hinweis_ohne_js`, `gross_figur`, `eingebettet`, `panorama_figur`, `widget_daten_json`, `komponenten_js`, `UEBERGABE_JS` |
 | Vorlage | `DARK_VARS`, `dark_css`, `CSS`, Icons, `TEMPLATE`, `JS` |
 | Schrift | `FONT_400`, `FONT_600` (Base64, nicht lesen) |
@@ -55,8 +55,8 @@ Wie die Vorlage zusammengesetzt wird:
   `format.js` mit Zahlen- und Datumsformaten). `komponenten_js` hängt nur die benutzten an (`KOMPONENTEN_BRAUCHEN` nennt die gemeinsamen Dateien), dazu `UEBERGABE_JS`, das den JSON-Block
   `album-daten` (`%%WIDGETDATEN%%`) per Eigenschaft `daten` an die Elemente mit `data-daten` verteilt.
   Bisher umgesetzt: `panorama`, `stationen`, `karte`, `raster` (in jedem Album), `abschnitt` (einklappbarer
-  Abschnitt, STATIONEN.md 7), `grossansicht` (in jedem Album mit Fotos, GROSSANSICHT.md) und `wanderung` (diese
-  nur auf ihrer Testseite). Die Großansicht ohne JavaScript (`gross_figur`, Regeln `.gross*`) schreibt der Bau an
+  Abschnitt, STATIONEN.md 7), `grossansicht` (in jedem Album mit Fotos, GROSSANSICHT.md) und `wanderung` (je
+  `[[wanderung]]` ein Abschnitt an `%%WANDERUNGEN%%`). Die Großansicht ohne JavaScript (`gross_figur`, Regeln `.gross*`) schreibt der Bau an
   `%%GROSS%%` in `<album-grossansicht thema>`; mit JavaScript ersetzt die Component sie. Im Rumpf (`JS`) bleiben
   nur Hell/Dunkel samt dem Ereignis `album-thema` der Großansicht. `knoepfe.js` enthält die gemeinsamen Knopfarten.
 - Alles, was aus der Konfiguration ins HTML geht, läuft durch `html.escape`.
@@ -107,8 +107,8 @@ Widget eine Testseite aus synthetischen Testdaten (`widgets/<name>/testseite.py`
 und ein Beispielalbum. Ein Workflow veröffentlicht sie bei jedem Push auf GitHub Pages
 (`<branch>/<widget>/`). Bei Änderungen an einer Component ihre Testseite ansehen.
 
-Prüfskripte: `python widgets/wanderung/pruefen.py` prüft die Aufbereitung der Wanderung und, wenn Node mit
-Playwright da ist, das Widget im Browser (WANDERUNG.md 16); `python widgets/stationen/pruefen.py` ebenso die
+Prüfskripte: `python widgets/wanderung/pruefen.py` prüft die Aufbereitung der Wanderung, `init` und Bau mit
+Wanderungen und, wenn Node mit Playwright da ist, das Widget und das gebaute Album im Browser (WANDERUNG.md 16); `python widgets/stationen/pruefen.py` ebenso die
 Stationen samt Bau und Abschnitt (STATIONEN.md 15); `python widgets/karte/pruefen.py` die Karte samt Bau und
 den Datumsformaten von Python gegen `format.js` (KARTE.md 15); `python widgets/raster/pruefen.py` `[galerie]`,
 Raster und beide Großansichten (RASTER.md 16); `python widgets/grossansicht/pruefen.py` die Großansicht als
