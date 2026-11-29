@@ -3,9 +3,10 @@
 **Stand: in Umsetzung.** Umgesetzt sind das Panorama (Version 1.6, `widgets/panorama/`), die
 Wanderung (Version 1.7, `widgets/wanderung/`, noch nicht an die `album.toml` angeschlossen) und die Stationen
 samt einklappbarem Abschnitt (Version 1.8, `widgets/stationen/`, `widgets/abschnitt/`,
-[STATIONEN.md](STATIONEN.md)) und die Karte (Version 1.9, `widgets/karte/`, [KARTE.md](KARTE.md)); alle übrigen
-Teile (Raster, Großansicht) stecken noch in `fotoalbum.py`; ihre gemeinsame Grundlage samt `[galerie]` ist in
-[GRUNDANSICHT.md](GRUNDANSICHT.md) beschrieben. Die Entscheidungen stehen in Abschnitt 2, ihre Herleitung in Abschnitt 8. Was
+[STATIONEN.md](STATIONEN.md)), die Karte (Version 1.9, `widgets/karte/`, [KARTE.md](KARTE.md)) und das Raster
+samt `[galerie]` und Großansicht ohne JavaScript (Version 1.10, `widgets/raster/`, [RASTER.md](RASTER.md)). Die
+Großansicht mit JavaScript steckt noch in `fotoalbum.py`; die gemeinsame Grundlage von Raster und Großansicht ist
+in [GRUNDANSICHT.md](GRUNDANSICHT.md) beschrieben. Die Entscheidungen stehen in Abschnitt 2, ihre Herleitung in Abschnitt 8. Was
 erst bei der Umsetzung festgelegt wird, steht in 8.10. Zum Vorgehen siehe Abschnitt 10.
 
 Dieses Dokument beschreibt, wie die erzeugte Seite künftig aufgebaut ist und wie der Bau sie zusammensetzt.
@@ -182,8 +183,8 @@ Bisherige Teile und was aus ihnen wird:
 | Kopf und Fuß | 6.1 | Rumpf | vollständig | vollständig, dazu Hinweis auf fehlendes JavaScript (3.2) |
 | Hell/Dunkel samt Umschalter | 6.2 | Rumpf | Systemeinstellung, kein Umschalter | Systemeinstellung, kein Umschalter |
 | Schrift | 6.1 | Rumpf | vorhanden | vorhanden |
-| Fotoraster | 6.1 | Component | vollständig | vollständig, alle Fotos der Galerie |
-| Großansicht | 6.3 | Component | nicht vorhanden | einfach, per `:target` (3.1) |
+| Fotoraster | 6.1, RASTER.md | Component (seit 1.10) | vollständig | vollständig, alle Fotos der Galerie |
+| Großansicht | 6.3 | Component (geplant) | nicht vorhanden | einfach, per `:target` (3.1, seit 1.10) |
 | Stationen | 6.4, 6.5, STATIONEN.md | Component (seit 1.8), in `<album-abschnitt>` | vollständig, einklappbar | nichts, dafür der Hinweis (3.2) |
 | Karte mit Wegpunkten | 6.5, 6.6, KARTE.md | Component (seit 1.9), in `<album-abschnitt>` | vollständig, einklappbar | nichts, dafür der Hinweis (3.2) |
 | Panorama | 6.7, PANORAMA.md | Component | flacher Streifen | gewöhnliches Foto im Raster, ohne Großansicht |
@@ -396,6 +397,17 @@ Mit der Karte festgelegt (KARTE.md):
   prüft beide gegeneinander (5).
 - Ein Bild, das ein Widget aus Kacheln fertig zusammengesetzt bekommt (Kartenbild), steht als `<script>`-Block
   mit `id` `karte-1` (3.4).
+
+Mit dem Raster festgelegt (GRUNDANSICHT.md, RASTER.md):
+
+- Bilder der Galerie: `foto-k`, `vorschau-k`, `gross-k`, `voll-k` mit der Bildnummer k (GRUNDANSICHT 4); das
+  große Bild steht als `<img loading="lazy">` in der Großansicht ohne JavaScript, nicht mehr als `<script>`.
+- `<album-raster>` ohne Shadow DOM und ohne `daten`: Es fügt dem HTML der Grundansicht nur das Verhalten hinzu
+  und liest die Daten für `album-grossansicht` aus den Attributen der Fotos (RASTER 7). Das Ereignis hat die
+  freiwilligen Felder `vorschau`, `datum`, `name`, `breite`, `hoehe` (GRUNDANSICHT 7.1).
+- Jedes Album bindet `raster` ein und hat damit immer `album-daten` und das Übergabeskript.
+- Ohne JavaScript laden Browser auch `loading="lazy"`-Bilder sofort (HTML-Standard: Lazy Loading nur mit
+  Scripting); die großen Bilder der Großansicht ohne JavaScript werden dann alle beim Öffnen der Seite geladen.
 
 ## 9. Bei der Umsetzung anzupassen
 

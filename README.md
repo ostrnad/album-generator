@@ -114,6 +114,8 @@ lon = 8.56780                 # Pflicht
 ## Was die erzeugte Seite kann
 
 - **Raster** im Passepartout-Design: 3 Spalten am Desktop, 2 am Handy, Bildunterschriften unter dem Bild
+- **Galerie:** Mit `[galerie]` bestimmt man, welche Fotos in welcher Reihenfolge im Raster stehen
+  ([RASTER.md](RASTER.md))
 - **Großansicht** mit Blättern (Pfeile, Tastatur, Wischen), Zähler, Unterschrift, Datum und „Speichern"
 - **Hell/Dunkel** nach Systemeinstellung, mit Umschalter; die Wahl wird im Browser gemerkt
 - **Stationen** als Zeitleiste mit Symbol pro Eintrag ([STATIONEN.md](STATIONEN.md)); brauchen JavaScript
@@ -123,7 +125,8 @@ lon = 8.56780                 # Pflicht
   ([KARTE.md](KARTE.md)); braucht JavaScript
 - **Panorama** ([PANORAMA.md](PANORAMA.md)): hochkant aufgenommene, seitwärts geschwenkte Panoramen werden per WebGL entzerrt; Ziehen
   schwenkt, Plus/Minus, Doppelklick oder zwei Finger zoomen
-- **Ohne JavaScript** bleiben Raster, Unterschriften und Hell/Dunkel nach System erhalten; Stationen und
+- **Ohne JavaScript** bleiben Raster, Unterschriften, eine einfache Großansicht (öffnen, blättern, schließen)
+  und Hell/Dunkel nach System erhalten; Stationen und
   Karte fehlen dann, ein Hinweis unter dem Kopf sagt das
 
 ## Testseiten der Widgets

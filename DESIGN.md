@@ -128,7 +128,7 @@ Wie die Teile das Grunddesign nutzen. Die Einzelheiten stehen in SPEC.md.
 | Teil | Nutzt | SPEC |
 |---|---|---|
 | Foto im Raster | Passepartout (quadratisch), Unterschrift | 6.1 |
-| Großansicht | eigener Grund, Passepartout mit festem Rand, runde Knöpfe, betonter Knopf „Speichern", schwebende Blätterknöpfe | 6.3 |
+| Großansicht | eigener Grund, Passepartout mit festem Rand, runde Knöpfe, betonter Knopf „Speichern", schwebende Blätterknöpfe; ohne JavaScript dasselbe ohne Zähler, „Speichern" und Hell/Dunkel-Knopf | 6.3, [RASTER.md](RASTER.md) 6 |
 | Stationen | Linie, Marken, Lesetext, Pille zum Aufklappen | 6.4, 6.5, [STATIONEN.md](STATIONEN.md) |
 | Karte | Passepartout mit festem Rand, Marken, Route in „Betont", Pille zum Aufklappen | 6.5, 6.6, [KARTE.md](KARTE.md) |
 | Panorama | Passepartout über die volle Breite, schwebende Zoomknöpfe und Hinweis | 6.7, [PANORAMA.md](PANORAMA.md) |
