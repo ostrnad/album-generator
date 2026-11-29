@@ -1,7 +1,7 @@
 # RASTER – Galerie, Grundansicht und das Raster-Widget
 
-**Stand: beschrieben, Entscheidungen (Abschnitt 13) vom Nutzer noch nicht bestätigt, nicht umgesetzt.** Dies
-ist Vorhaben B aus [GRUNDANSICHT.md](GRUNDANSICHT.md): die Tabelle `[galerie]` (SPEC 9.6), das neue HTML der
+**Stand: umgesetzt (Version 1.10)**, Entscheidungen (Abschnitt 13) vom Nutzer bestätigt. Was geprüft ist, steht
+in Abschnitt 17, offene Punkte in Abschnitt 14. Dies ist Vorhaben B aus [GRUNDANSICHT.md](GRUNDANSICHT.md): die Tabelle `[galerie]` (SPEC 9.6), das neue HTML der
 Grundansicht samt Großansicht ohne JavaScript und das Fotoraster als Web Component `<album-raster>` in
 `widgets/raster/`.
 
@@ -411,7 +411,8 @@ selben Commit. Die folgenden Schritte auf diesem Branch bleiben bei 1.10 und zie
 
 ## 13. Entscheidungen
 
-Festlegungen, die GRUNDANSICHT.md B überlässt oder nicht ausdrücklich regelt. **Vom Nutzer zu bestätigen.**
+Festlegungen, die GRUNDANSICHT.md B überlässt oder nicht ausdrücklich regelt. Vom Nutzer vor der Umsetzung
+bestätigt („Passt so").
 
 1. **Kein Shadow DOM für `<album-raster>`** (7.1): Die Component fügt nur Verhalten hinzu; das CSS bleibt im
    Rumpf. Alternative: Shadow DOM mit `<slot>`; brächte keine Kapselung, weil der Inhalt im Light DOM bleibt.
@@ -442,14 +443,22 @@ Festlegungen, die GRUNDANSICHT.md B überlässt oder nicht ausdrücklich regelt.
   11); geprüft wird nur mit den kleinen Testfotos.
 - Ob ein Browser beim Laden einer Adresse mit `#gross-k` das Bild sofort zeigt (GRUNDANSICHT 11): wird in Chrome
   geprüft (16), Safari und Firefox bleiben ungeprüft.
-- Ob unsichtbare `loading="lazy"`-Bilder mit Data-URL wirklich erst beim Öffnen dekodiert werden: wird in Chrome
-  geprüft, so weit es sich messen lässt.
+- **Befund: Ohne JavaScript lädt der Browser alle großen Bilder sofort.** Der HTML-Standard schaltet Lazy Loading
+  ab, wenn Scripting aus ist (Datenschutz); Chrome hält sich daran (Prüfskript, 16). Mit JavaScript lädt keines
+  der großen `<img>` der Großansicht ohne JavaScript (geprüft). Ob das Laden ohne JavaScript auch das Dekodieren
+  aller Bilder bedeutet, und was das bei 36 großen Fotos am Handy für den Speicher heißt, ist ungeprüft. Die
+  Bilddaten stehen ohnehin in der Datei; teuer wäre nur das Dekodieren.
 - **Hinweis für A:** `AlbumEinbettung.bildUrl` liefert für ein `<img>` dessen `currentSrc`; für `vorschau-k` ist
   das am Handy die 480er. Wer die 1280er will (wie das alte Skript, 9), nimmt den größten `srcset`-Eintrag. Und
   für `voll-k` ist das Ergebnis eine Data-URL; zum Speichern ist eine Blob-URL verlässlicher.
   `einbettung.js` ändert B nicht, weil A und C sie ebenfalls benutzen.
 
 ## 15. Implementierungsplan
+
+Alle Schritte sind umgesetzt (Branch `feat/raster`). Abweichungen vom Plan: In Schritt 6 hat der gemeinsame
+Rahmen der Testseiten (`widgets/gemeinsam/testseite.py`) gelernt, fertige Seiten als Fall zu nehmen; in Schritt 4
+mussten die Prüfskripte von Stationen und Karte angepasst werden, weil jedes Album jetzt `album-daten` und Code
+enthält (sie prüfen nun, dass nichts *ihres* Widgets da ist).
 
 Branch `feat/raster`. Jeder Schritt ist ein eigener Commit und wird vor dem nächsten geprüft
 (`ast.parse`, `init`/`build` eines Testordners, vorhandene Prüfskripte).
@@ -534,3 +543,18 @@ Zusätzlich zu AGENTS.md und GRUNDANSICHT 12:
 
 - Von Hand: Großansicht ohne JavaScript am Desktop und Handy, hell und dunkel (Systemeinstellung), Vergleich mit
   der Großansicht mit JavaScript; Album mit JavaScript: Großansicht öffnen, blättern, speichern, schließen.
+
+## 17. Ungeprüft
+
+- Geprüft in Chrome (Playwright), Desktop- und Handybreite, hell und dunkel:
+  - Raster und Großansicht mit JavaScript pixelgleich mit Version 1.9: ganze Seite und Großansicht an zwei Stellen
+    (davon eine nach Blättern über ein Panorama), für ein Album nur mit Fotos und Panorama und eines zusätzlich mit
+    Stationen und Karte. Damit der Vergleich nicht vom Zeitpunkt abhängt, werden vorher alle Bilder des Rasters
+    geladen und dekodiert.
+  - Großansicht ohne JavaScript neben der mit JavaScript verglichen (Bild, Passepartout, Text und Knöpfe an
+    derselben Stelle); öffnen, blättern, erstes und letztes Foto, Panorama übersprungen, Schließen, Laden mit
+    `#gross-k` (Prüfskript).
+  - Prüfskript (16) besteht, auch der Browser-Teil; die Prüfskripte von Wanderung, Stationen und Karte bestehen.
+- Nicht geprüft: Safari, Firefox, echte Handys; Speicherbedarf ohne JavaScript mit vielen großen Bildern (14);
+  `100dvh` mit ein- und ausfahrender Adressleiste am Handy.
+

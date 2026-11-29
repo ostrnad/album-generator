@@ -13,7 +13,8 @@ Stand (Version `1.10`), Abschnitt 8 die bekannten Lücken, Abschnitt 9 das Gepla
   Systemeinstellung sind reines HTML/CSS. Großansicht, Speichern, Umschalter und Panorama-Widget sind Zusatz.
   *Entfällt mit der Umstellung auf Web Components* (Entscheidung des Nutzers); an ihre Stelle tritt G2′,
   siehe [ARCHITEKTUR.md](ARCHITEKTUR.md). Bis dahin gilt G2 für den umgesetzten Stand. Die Stationen sind
-  seit Version 1.8, die Karte seit Version 1.9 eine Web Component; beide folgen schon G2′ (6.4, 6.6).
+  seit Version 1.8, die Karte seit Version 1.9 eine Web Component; beide folgen schon G2′ (6.4, 6.6). Seit
+  Version 1.10 gibt es ohne JavaScript auch eine einfache Großansicht (6.3); damit ist G2′ vollständig.
 - **G3 – Keine Foto-Metadaten in der Ausgabe:** EXIF (inkl. GPS) wird nicht übernommen. Ausnahme sind die
   bewusst konfigurierten Wegpunkte.
 - **G4 – Konfiguration von Hand editierbar:** TOML mit deutschen Schlüsseln und erklärenden Kommentaren.
@@ -92,6 +93,8 @@ Fehler enden mit `Fehler: …` und Exit-Code ≠ 0. Meldungen sind deutsch.
   optionales Datum als Pille. Fuß: „N Fotos" (zählt die Galerie samt Panoramen).
 - Das Raster zeigt die Galerie: mit `[galerie]` deren Einträge in ihrer Reihenfolge und mit ihrer Unterschrift,
   sonst alle `[[bild]]` in Dateireihenfolge (9.6).
+- Das Raster ist seit Version 1.10 die Web Component `<album-raster>` um das HTML der Grundansicht
+  ([RASTER.md](RASTER.md)); jedes Foto ist ein Link auf seine Großansicht ohne JavaScript.
 - Raster: `repeat(auto-fill, minmax(min(300px, 44%), 1fr))` → 3 Spalten Desktop, 2 Spalten Handy; Inhalt max.
   1120 px breit. Umbruch auf Handy-Maße bei 700 px.
 - Jedes Foto sitzt mittig in einem quadratischen Passepartout (9 % Rand) im eigenen Seitenverhältnis.
@@ -113,6 +116,10 @@ Fehler enden mit `Fehler: …` und Exit-Code ≠ 0. Meldungen sind deutsch.
   des Browsers. Fokus bleibt in der Großansicht und kehrt beim Schließen zum Auslöser zurück.
 - „Speichern" lädt das große JPEG als `<Originalname>.jpg` (über Blob-URLs, höchstens 4 gleichzeitig).
 - Bildgröße wird per JavaScript in die Bühne eingepasst, nie über die native Größe hinaus.
+- **Ohne JavaScript** (seit Version 1.10): einfache Großansicht per CSS `:target` ([RASTER.md](RASTER.md) 5.2, 6),
+  Aussehen wie mit JavaScript, aber ohne Zähler, „Speichern" und Hell/Dunkel-Knopf; Blättern und Schließen per
+  Link, Panoramen werden übersprungen. Jedes Öffnen und Blättern ist ein Eintrag im Verlauf; kein Wischen,
+  keine Tasten. Mit JavaScript bleibt eine Adresse mit `#gross-k` wirkungslos.
 
 ### 6.4 Stationen (Zeitleiste)
 
@@ -194,8 +201,8 @@ Software-Rendering). **Nicht** geprüft:
 - ein Album in voller Größe (36 echte Fotos), Ladezeit und Speicherbedarf auf Handys
 - Safari, Firefox, echte Mobilgeräte; lokales Öffnen auf dem iPhone (dort läuft JavaScript in der
   Dateien-Vorschau vermutlich nur eingeschränkt)
-- Automatisierte Tests gibt es nur für Wanderung, Stationen und Karte (`widgets/<name>/pruefen.py`,
-  WANDERUNG.md 16, STATIONEN.md 15, KARTE.md 15). Die Testseiten der Web Components (ARCHITEKTUR.md 7) sind zum
+- Automatisierte Tests gibt es nur für Wanderung, Stationen, Karte und Raster (`widgets/<name>/pruefen.py`,
+  WANDERUNG.md 16, STATIONEN.md 15, KARTE.md 15, RASTER.md 16). Die Testseiten der Web Components (ARCHITEKTUR.md 7) sind zum
   Ansehen gedacht; geprüft wurde das Panorama-Widget in Chrome mit Software-Rendering und vom Nutzer am iPhone (Safari).
 - Wanderungs-Widget (Version 1.7): nur auf seiner Testseite in Chrome (Playwright) geprüft, Desktop- und
   Handybreite, hell und dunkel; Zwei-Finger-Zoom nur mit nachgestellten Touch-Ereignissen. Nicht geprüft: echte
@@ -206,6 +213,10 @@ Software-Rendering). **Nicht** geprüft:
 - Karten-Widget (Version 1.9): nur in Chrome (Playwright) geprüft, Desktop- und Handybreite, hell und dunkel,
   ohne JavaScript; Aussehen pixelgleich mit Version 1.8. Nicht geprüft: Safari, Firefox, echte Geräte
   (KARTE.md 12)
+- `[galerie]`, Raster-Widget und Großansicht ohne JavaScript (Version 1.10): nur in Chrome (Playwright) geprüft,
+  Desktop- und Handybreite, hell und dunkel, mit und ohne JavaScript; Raster und Großansicht mit JavaScript
+  pixelgleich mit Version 1.9. Nicht geprüft: Safari, Firefox, echte Geräte, Speicherbedarf mit vielen großen
+  Bildern ohne JavaScript (RASTER.md 14)
 
 ## 9. Geplant
 

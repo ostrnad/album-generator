@@ -1,6 +1,6 @@
 # GRUNDANSICHT – Fotoraster, Großansicht und Galerie
 
-**Stand: beschrieben und vom Nutzer bestätigt, noch nicht umgesetzt.** B ist in [RASTER.md](RASTER.md) beschrieben. Dieses Dokument ist die gemeinsame Grundlage für drei Vorhaben,
+**Stand: beschrieben und vom Nutzer bestätigt.** B ist umgesetzt (Version 1.10, [RASTER.md](RASTER.md)); A und C stehen aus. Dieses Dokument ist die gemeinsame Grundlage für drei Vorhaben,
 die zum Teil parallel laufen sollen (Abschnitt 9):
 
 - **A – Großansicht** als Web Component `<album-grossansicht>` (`widgets/grossansicht/`),
