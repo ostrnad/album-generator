@@ -102,7 +102,8 @@ und ein Beispielalbum. Ein Workflow veröffentlicht sie bei jedem Push auf GitHu
 
 Prüfskripte: `python widgets/wanderung/pruefen.py` prüft die Aufbereitung der Wanderung und, wenn Node mit
 Playwright da ist, das Widget im Browser (WANDERUNG.md 16). Nach Änderungen an der Wanderung laufen lassen;
-Exit-Code 1 heißt, eine Prüfung ist fehlgeschlagen.
+Exit-Code 1 heißt, eine Prüfung ist fehlgeschlagen. Der Workflow führt bei jedem Push den Python-Teil aus
+(`--ohne-browser`); den Browser-Teil vor dem Push lokal laufen lassen.
 
 Weitere bewährte Testdaten (bisher von Hand erzeugt, noch nicht im Repository):
 
