@@ -1,6 +1,6 @@
 # GRUNDANSICHT – Fotoraster, Großansicht und Galerie
 
-**Stand: beschrieben, noch nicht umgesetzt.** Dieses Dokument ist die gemeinsame Grundlage für drei Vorhaben,
+**Stand: beschrieben und vom Nutzer bestätigt, noch nicht umgesetzt.** Dieses Dokument ist die gemeinsame Grundlage für drei Vorhaben,
 die zum Teil parallel laufen sollen (Abschnitt 9):
 
 - **A – Großansicht** als Web Component `<album-grossansicht>` (`widgets/grossansicht/`),
@@ -214,7 +214,7 @@ Damit A und B parallel laufen können, ohne sich in die Quere zu kommen:
 
 ## 10. Entscheidungen
 
-Vorschläge nach dem Vorbild der vorhandenen Widgets; der Nutzer bestätigt sie vor der Umsetzung.
+Festlegungen nach dem Vorbild der vorhandenen Widgets; vom Nutzer vor der Umsetzung bestätigt.
 
 1. **Bildnummer k** über alle eingebetteten Fotos, Galerie zuerst (4).
 2. **Fotos außerhalb der Galerie** bekommen nur die 1280er Vorschau und das große Bild, keine 480er (4). Spart
@@ -228,7 +228,6 @@ Vorschläge nach dem Vorbild der vorhandenen Widgets; der Nutzer bestätigt sie 
 
 ## 11. Offene Punkte
 
-- Entscheidungen 1–7 sind Vorschläge.
 - Speicherbedarf der Großansicht ohne JavaScript mit 36 großen Bildern als `<img loading="lazy">` ist ungeprüft
   (ARCHITEKTUR 3.1), ebenso Safari und Firefox.
 - Ob die Großansicht ohne JavaScript beim Laden einer Adresse mit `#gross-k` das Bild sofort lädt, hängt vom
