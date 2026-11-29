@@ -279,6 +279,10 @@ Die Aufteilung in Widgets ist auch die Aufteilung der Tests:
 - Jeder Testfall in festen Breiten (Handy und Desktop) per `<iframe>`.
 - Eine Ansicht ohne JavaScript per `<iframe sandbox>` ohne `allow-scripts`; so lässt sie sich auch auf
   Geräten prüfen, auf denen man JavaScript nicht abschalten kann.
+- Dazu kommt das **Gesamtalbum** (`widgets/album/`). Es ist kein Widget, sondern ein vollständiges Album mit
+  allen Widgets aus synthetischen Daten: 13 Fotos, 2 Panoramen, 6 Stationen, eine Karte und 3 Wanderungen.
+  Es zeigt bewusst nur den normalen Fall ohne Grenzfälle, die stehen in den Testseiten der Widgets.
+  `widgets/album/pruefen.py` prüft es von Ende zu Ende, mit Bau, Browser und ohne JavaScript.
 
 ### 7.2 GitHub Pages
 
