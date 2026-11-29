@@ -72,8 +72,9 @@ Fehler enden mit `Fehler: …` und Exit-Code ≠ 0. Meldungen sind deutsch.
 - Drei JPEG-Größen pro Foto (lange Kante): `vorschau_klein` 480, `vorschau_gross` 1280, `vollbild` 4000.
   Bilder werden nie vergrößert.
 - Einbettung: beide Vorschauen als `srcset` mit data-URIs im `<img id="vorschau-k">` (ohne `src`, damit jede
-  Vorschau nur einmal in der Datei steht); das große Bild als Base64 in `<script type="application/octet-stream"
-  data-typ="image/jpeg" id="voll-k">` am Ende des `<body>`, damit das Raster zuerst erscheint. k ist die
+  Vorschau nur einmal in der Datei steht); das große Bild als `<img id="voll-k" loading="lazy">` mit data-URI in der
+  Großansicht ohne JavaScript (`gross-k`, nach dem Raster), damit das Raster zuerst erscheint; es wird erst beim
+  Öffnen dekodiert. k ist die
   Bildnummer: die Fotos der Galerie ohne Panoramen, ab 1 ([GRUNDANSICHT.md](GRUNDANSICHT.md) 4).
 - Panorama: Breite ≤ `panorama_breite` (8192), als Base64 in `<script type="application/octet-stream"
   data-typ="image/jpeg" id="pano-N">` am Ende des `<body>` (ARCHITEKTUR.md 3.4). Dazu ein flacher Streifen

@@ -1226,7 +1226,7 @@ def cmd_build(args) -> None:
 
     # ── HTML zusammensetzen ──
     esc = html.escape
-    figuren, daten = [], []
+    figuren, daten, gross = [], [], []   # gross: Fotos für die Großansicht ohne JavaScript
     widget_daten: dict[str, dict] = {}   # Ausschnitte des JSON-Blocks, je Widget-Element (ARCHITEKTUR.md 3.5)
     komponenten: list[str] = ["raster"]  # das Raster ist immer dabei (RASTER.md 10.2)
     fehlt_ohne_js: list[str] = []        # Teile, die ohne JavaScript fehlen (Hinweis, STATIONEN.md 10.1)
@@ -1275,7 +1275,9 @@ def cmd_build(args) -> None:
             f'srcset="data:image/jpeg;base64,{e["klein"]} {e["kw"]}w, data:image/jpeg;base64,{e["gross"]} {e["gw"]}w">'
             f'</a>{cap}</figure>'
         )
-        daten.append(eingebettet(f"voll-{bk}", e["voll"]))
+        gross.append((bk, e, alt, unterschrift, datum_text(e["datum"]) if zeige_datum else ""))
+
+    gross_html = [gross_figur(bk, len(gross), e, alt, u, d) for bk, e, alt, u, d in gross]
 
     kopf = f"<h1>{esc(titel)}</h1>"
     if untertitel:
@@ -1298,12 +1300,17 @@ def cmd_build(args) -> None:
              .replace("%%KARTE%%", karte_html)
              .replace("%%ANZAHL%%", anzahl))
     vor, nach = seite.split("%%FOTOS%%")
-    mitte, ende = nach.split("%%DATEN%%")
+    mitte, nach = nach.split("%%GROSS%%")
+    mitte2, ende = nach.split("%%DATEN%%")
 
     with open(ausgabe, "w", encoding="utf-8", newline="\n") as f:
         f.write(vor)
         f.write("\n".join(figuren))
         f.write(mitte)
+        for g in gross_html:      # große Bilder stückweise, nicht als ein String (SPEC 5)
+            f.write(g)
+            f.write("\n")
+        f.write(mitte2)
         f.write("\n".join(daten))
         f.write(ende)
 
@@ -1321,6 +1328,20 @@ def hinweis_ohne_js(teile: list[str]) -> str:
     liste = teile[0] if len(teile) == 1 else ", ".join(teile[:-1]) + " und " + teile[-1]
     return (f'<noscript><p class="ohne-js"><span>JavaScript ist ausgeschaltet. Die Fotos sind vollständig zu sehen, '
             f'es fehlen aber {html.escape(liste)}.</span></p></noscript>')
+
+
+def gross_figur(k: int, n: int, e: dict, alt: str, unterschrift: str, datum: str) -> str:
+    """Ein Foto der Großansicht ohne JavaScript, gross-k mit dem großen Bild voll-k (RASTER.md 5.2)."""
+    esc = html.escape
+    zurueck = (f'<a class="nav gross-zurueck" href="#gross-{k - 1}" aria-label="Vorheriges Bild">{I_PREV}</a>'
+               if k > 1 else "")
+    weiter = f'<a class="nav gross-weiter" href="#gross-{k + 1}" aria-label="Nächstes Bild">{I_NEXT}</a>' if k < n else ""
+    text = (f'<span class="gross-unterschrift">{esc(unterschrift)}</span>' if unterschrift else "") + \
+           (f'<span class="gross-datum">{esc(datum)}</span>' if datum else "")
+    return (f'<div class="gross" id="gross-{k}"><a class="rund gross-zu" href="#foto-{k}" aria-label="Schließen">{I_X}</a>'
+            f'{zurueck}<div class="gross-mat"><img id="voll-{k}" loading="lazy" decoding="async" '
+            f'alt="{esc(alt, quote=True)}" width="{e["w"]}" height="{e["h"]}" src="data:image/jpeg;base64,'
+            + e["voll"] + f'"></div>{weiter}<p class="gross-text">{text}</p></div>')
 
 
 def eingebettet(kennung: str, b64: str, typ: str = "image/jpeg") -> str:
@@ -1423,7 +1444,7 @@ h1{margin:0;font-size:60px;line-height:1.05;font-weight:600;letter-spacing:-.02e
 .js .thema{display:flex}
 .seite>.thema{position:absolute;top:24px;right:28px}
 .raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,44%),1fr));gap:40px 24px}
-.foto{margin:0;display:flex;flex-direction:column;gap:12px;min-width:0}
+.foto{margin:0;display:flex;flex-direction:column;gap:12px;min-width:0;scroll-margin-top:24px}
 album-raster{display:block}
 .mat{aspect-ratio:1;background:var(--mat);box-shadow:var(--mat-shadow);display:flex;align-items:center;justify-content:center;padding:9%;color:inherit;cursor:zoom-in;-webkit-tap-highlight-color:transparent}
 .mat img{display:block;height:auto;max-width:100%;background:rgba(127,127,127,.18)}
@@ -1445,7 +1466,7 @@ h1{font-size:36px;line-height:1.08}
 .datum span{font-size:13px;padding:5px 14px}
 .seite>.thema{top:12px;right:12px}
 .raster{gap:24px 14px}
-.foto{gap:8px}
+.foto{gap:8px;scroll-margin-top:16px}
 figcaption,footer{font-size:13px}
 .ohne-js span{font-size:13px;padding:6px 14px}
 .pano-mat{padding:12px}
@@ -1473,6 +1494,27 @@ grid-template-areas:"top top top" "prev stage next" "cap cap cap";gap:12px 24px;
 .zurueck{justify-self:start}
 .weiter{justify-self:end}
 .lb-unterschrift{font-size:17px}
+}
+.gross{display:none}
+html:not(.js) .gross:target{position:fixed;inset:0;z-index:10;background:var(--lb-bg);display:grid;grid-template-columns:48px minmax(0,1fr) 48px;grid-template-rows:auto minmax(0,1fr) auto;
+grid-template-areas:"top top top" "prev stage next" "cap cap cap";gap:12px 24px;padding:20px 28px 28px}
+.gross a{color:var(--fg);-webkit-tap-highlight-color:transparent}
+.gross-zu{grid-area:top;justify-self:end}
+.gross .rund{border-color:var(--lb-muted)}
+.gross-zurueck{grid-area:prev}
+.gross-weiter{grid-area:next}
+.gross-mat{grid-area:stage;align-self:center;justify-self:center;background:var(--mat);box-shadow:var(--mat-shadow),0 16px 48px rgba(0,0,0,.14);padding:28px;line-height:0}
+.gross-mat img{display:block;width:auto;height:auto;max-width:calc(100vw - 256px);max-height:calc(100vh - 218px);max-height:calc(100dvh - 218px);background:rgba(127,127,127,.18)}
+.gross-text{grid-area:cap;margin:0;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;min-height:46px;justify-content:center}
+.gross-unterschrift{font-size:18px;text-wrap:balance;overflow-wrap:anywhere}
+.gross-datum{font-size:14px;color:var(--lb-muted)}
+@media (max-width:700px){
+html:not(.js) .gross:target{grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"top top" "stage stage" "cap cap" "prev next";gap:14px;padding:16px}
+.gross-zurueck{justify-self:start}
+.gross-weiter{justify-self:end}
+.gross-mat{padding:14px}
+.gross-mat img{max-width:calc(100vw - 60px);max-height:calc(100vh - 240px);max-height:calc(100dvh - 240px)}
+.gross-unterschrift{font-size:17px}
 }
 """
 
@@ -1510,6 +1552,8 @@ TEMPLATE = f"""<!DOCTYPE html>
 <footer>%%ANZAHL%%</footer>
 </div>
 </div>
+<album-grossansicht>
+%%GROSS%%</album-grossansicht>
 <div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="Großansicht">
 <div class="lb-top">
 <span class="lb-zahl" id="lbZahl"></span>
