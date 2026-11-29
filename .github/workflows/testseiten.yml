@@ -56,3 +56,7 @@ jobs:
       - name: Karte prüfen
         if: github.event_name == 'push'
         run: python widgets/karte/pruefen.py --ohne-browser
+
+      - name: Großansicht prüfen
+        if: github.event_name == 'push'
+        run: python widgets/grossansicht/pruefen.py --ohne-browser
