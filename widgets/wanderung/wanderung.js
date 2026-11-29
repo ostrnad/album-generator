@@ -9,7 +9,7 @@
    Aussehen: Farben über --fg, --muted, --mat, --mat-shadow, --btn-bg, --btn-fg, --nav-bg, --nav-shadow, --linie;
              --karte-filter dunkelt im Dunkelmodus das Kartenbild ab; Schrift über --album-schrift.
              Orange, Grün und Rot der Wanderung sind fest (DESIGN.md 2).
-   Ereignisse: "album-grossansicht" (bubbles, composed), detail = {bilder: [{bild, unterschrift}], start},
+   Ereignisse: "album-grossansicht" (bubbles, composed), detail = {bilder: [{bild, vorschau, unterschrift, breite, hoehe}], start},
              wenn ein Foto groß geöffnet werden soll. Die Großansicht hört darauf (ARCHITEKTUR.md 3.3). */
 (function(){
 "use strict";
@@ -573,7 +573,12 @@ function aufbauen(host,D){
   function grossOeffnen(e){
     var k=tourFotos.indexOf(e);if(k<0)return;
     host.dispatchEvent(new CustomEvent("album-grossansicht",{bubbles:true,composed:true,detail:{
-      bilder:tourFotos.map(function(f){return {bild:f.gross,unterschrift:f.unterschrift||""}}),start:k}}));
+      bilder:tourFotos.map(function(f){
+        var b={bild:f.gross,unterschrift:f.unterschrift||""};
+        if(f.vorschau)b.vorschau=f.vorschau;
+        if(f.breite>0&&f.hoehe>0){b.breite=f.breite;b.hoehe=f.hoehe}
+        return b;
+      }),start:k}}));
   }
 
   /* ── Höhenprofil, Leiste der Einträge und Regler (WANDERUNG.md 8) ── */

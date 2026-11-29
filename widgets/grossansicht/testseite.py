@@ -3,13 +3,12 @@
 
 Aufruf:  python widgets/grossansicht/testseite.py <ausgabeordner>
 
-Die Fallseiten schreiben die Grundansicht nach GRUNDANSICHT.md 5 selbst (fotoalbum.py bleibt in Vorhaben A
-unverändert, GRUNDANSICHT 9): Raster mit foto-k, vorschau-k und Link auf #gross-k, darunter <album-grossansicht>
-mit der Großansicht ohne JavaScript. Ein kleiner Ersatz für das Raster löst beim Klick auf ein Foto das Ereignis
-"album-grossansicht" aus, ein Hörer für "album-thema" schaltet Hell/Dunkel um. Die Testfotos kommen aus
-erzeugen.foto() (widgets/wanderung/testdaten/erzeugen.py) und werden mit fotoalbum.bild_verarbeiten verarbeitet,
-also mit denselben Bytes wie im Album. Zum Vergleich wird ein Album mit denselben Fotos und der heutigen
-Großansicht gebaut (beispielalbum.html).
+Die Fallseiten schreiben die Grundansicht nach GRUNDANSICHT.md 5: Raster mit foto-k, vorschau-k und Link auf
+#gross-k in <album-raster>, darunter <album-grossansicht> mit der Großansicht ohne JavaScript (fotoalbum.gross_figur,
+dasselbe HTML wie im Album). Das Raster löst beim Klick auf ein Foto das Ereignis "album-grossansicht" aus; ein
+kleiner Hörer für "album-thema" schaltet Hell/Dunkel um wie der Rumpf. Die Testfotos kommen aus erzeugen.foto()
+(widgets/wanderung/testdaten/erzeugen.py) und werden mit fotoalbum.bild_verarbeiten verarbeitet, also mit denselben
+Bytes wie im Album. Dazu kommt ein mit fotoalbum.py gebautes Album mit denselben Fotos (beispielalbum.html).
 """
 from __future__ import annotations
 
@@ -31,9 +30,7 @@ sys.path.insert(0, str(HIER.parent / "gemeinsam"))
 import testseite as ts  # noqa: E402
 
 fa = ts.fa
-KOMPONENTEN = ["grossansicht"]
-# Bis Vorhaben C den Eintrag in fotoalbum.py ergänzt (GROSSANSICHT.md 9.2), nur zur Laufzeit
-fa.KOMPONENTEN_BRAUCHEN.setdefault("grossansicht", ["format", "knoepfe", "zeichnen"])
+KOMPONENTEN = ["raster", "grossansicht"]
 
 esc = html.escape
 
@@ -95,61 +92,18 @@ def grundansicht(fotos: list[dict]) -> tuple[str, str]:
             f'<figure class="foto" id="foto-{k}" data-w="{w}" data-h="{h}"{datum} data-name="{esc(f["name"], quote=True)}">'
             f'<a class="mat" href="#gross-{k}"><img id="vorschau-{k}" style="width:{breite}%;aspect-ratio:{w}/{h}" '
             f'alt="{esc(alt, quote=True)}" loading="lazy" decoding="async" sizes="(max-width: 700px) 42vw, 300px" '
-            f'srcset="data:image/jpeg;base64,{b["klein"]} {b["kw"]}w, data:image/jpeg;base64,{b["gross"]} {b["gw"]}w" '
-            f'src="data:image/jpeg;base64,{b["klein"]}"></a>{cap}</figure>')
-        zurueck = (f'<a class="gross-zurueck" href="#gross-{k - 1}" aria-label="Vorheriges Bild">{fa.I_PREV}</a>'
-                   if k > 1 else "")
-        weiter = f'<a class="gross-weiter" href="#gross-{k + 1}" aria-label="Nächstes Bild">{fa.I_NEXT}</a>' if k < n else ""
-        text = f'<span>{esc(f["unterschrift"])}</span>' + (f'<span>{esc(fa.datum_text(f["datum"]))}</span>' if f["datum"] else "")
-        gross.append(
-            f'<div class="gross" id="gross-{k}"><a class="gross-zu" href="#foto-{k}" aria-label="Schließen">{fa.I_X}</a>'
-            f'{zurueck}<div class="gross-mat"><img id="voll-{k}" loading="lazy" decoding="async" alt="{esc(alt, quote=True)}" '
-            f'width="{w}" height="{h}" src="data:image/jpeg;base64,{b["voll"]}"></div>{weiter}'
-            f'<p class="gross-text">{text}</p></div>')
-    return "\n".join(raster), "<album-grossansicht thema>\n" + "\n".join(gross) + "\n</album-grossansicht>"
+            f'srcset="data:image/jpeg;base64,{b["klein"]} {b["kw"]}w, data:image/jpeg;base64,{b["gross"]} {b["gw"]}w">'
+            f'</a>{cap}</figure>')
+        gross.append(fa.gross_figur(k, n, b, alt, f["unterschrift"], fa.datum_text(f["datum"]) if f["datum"] else ""))
+    # display:contents, damit die Fotos Kinder des Rasters (<main class="raster">) bleiben
+    return ('<album-raster style="display:contents">' + "\n".join(raster) + "</album-raster>",
+            "<album-grossansicht thema>\n" + "\n".join(gross) + "\n</album-grossansicht>")
 
 
-# Vorläufig: Großansicht ohne JavaScript (GRUNDANSICHT 6). Gehört in Vorhaben B ins CSS des Rumpfs
-# (fotoalbum.CSS) und entfällt hier, sobald es dort steht.
-OHNE_JS_CSS = """<style>
-.foto{scroll-margin-top:24px}
-.gross{display:none}
-html:not(.js) .gross:target{position:fixed;inset:0;z-index:10;background:var(--lb-bg);display:grid;grid-template-columns:48px minmax(0,1fr) 48px;
-grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"top top top" "prev stage next" "cap cap cap";gap:12px 24px;padding:20px 28px 28px}
-.gross-zu{grid-area:top;justify-self:end;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:1px solid var(--lb-muted);border-radius:999px;color:var(--fg)}
-.gross-zurueck,.gross-weiter{width:48px;height:48px;align-self:center;display:flex;align-items:center;justify-content:center;background:var(--nav-bg);box-shadow:var(--nav-shadow);border-radius:999px;color:var(--fg)}
-.gross-zurueck{grid-area:prev}.gross-weiter{grid-area:next}
-.gross-mat{grid-area:stage;align-self:center;justify-self:center;background:var(--mat);box-shadow:var(--mat-shadow),0 16px 48px rgba(0,0,0,.14);padding:28px;line-height:0}
-.gross-mat img{display:block;width:auto;height:auto;max-width:calc(100vw - 256px);max-height:calc(100vh - 218px);background:rgba(127,127,127,.18)}
-.gross-text{grid-area:cap;margin:0;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;min-height:46px;justify-content:center}
-.gross-text span:first-child{font-size:18px;text-wrap:balance;overflow-wrap:anywhere}
-.gross-text span+span{font-size:14px;color:var(--lb-muted)}
-@media (max-width:700px){
-html:not(.js) .gross:target{grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"top top" "stage stage" "cap cap" "prev next";gap:14px;padding:16px}
-.gross-zurueck{justify-self:start}.gross-weiter{justify-self:end}
-.gross-mat{padding:14px}
-.gross-mat img{max-width:calc(100vw - 60px);max-height:calc(100vh - 254px)}
-.gross-text span:first-child{font-size:17px}
-}
-</style>"""
-
-# Ersatz für das Raster (Vorhaben B): Klick auf ein Foto löst "album-grossansicht" aus (GRUNDANSICHT 7.1);
-# dazu ein Hörer für "album-thema", der wie der Rumpf umschaltet (ohne localStorage).
-ERSATZ_JS = r"""<script>
+# Hörer für "album-thema", der wie der Rumpf umschaltet (ohne localStorage; die Fallseiten haben das JS des Rumpfs
+# nicht), und Knöpfe, die das Ereignis mit festem detail auslösen (wie ein Widget außerhalb des Rasters).
+HILFS_JS = r"""<script>
 (function(){
-document.addEventListener("click",function(e){
-  var a=e.target.closest&&e.target.closest(".foto>a.mat");if(!a)return;
-  e.preventDefault();
-  var figs=[].slice.call(document.querySelectorAll(".foto"));
-  var bilder=figs.map(function(f){
-    var k=f.id.slice(5),cap=f.querySelector("figcaption"),
-        b={bild:"voll-"+k,vorschau:"vorschau-"+k,breite:+f.getAttribute("data-w"),hoehe:+f.getAttribute("data-h"),name:f.getAttribute("data-name")};
-    if(cap)b.unterschrift=cap.textContent;
-    if(f.hasAttribute("data-datum"))b.datum=f.getAttribute("data-datum");
-    return b;
-  });
-  a.dispatchEvent(new CustomEvent("album-grossansicht",{bubbles:true,composed:true,detail:{bilder:bilder,start:figs.indexOf(a.parentNode)}}));
-});
 document.addEventListener("album-thema",function(){
   var r=document.documentElement,t=r.getAttribute("data-theme");
   var dunkel=t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches;
@@ -180,7 +134,7 @@ def faelle(ordner: Path) -> list[dict]:
         fotos = [{"bild": verarbeitet(o, d), "unterschrift": u, "datum": dat, "name": d} for d, u, dat in fall["fotos"]]
         raster, gross = grundansicht(fotos)
         ergebnis.append({"name": fall["name"], "beschreibung": fall["beschreibung"], "inhalt": raster,
-                         "widget_daten": {}, "bloecke": [OHNE_JS_CSS, gross, ERSATZ_JS]})
+                         "widget_daten": {}, "bloecke": [gross, HILFS_JS]})
 
     # Bilder nur in <script>-Blöcken, wie die Fotos einer Wanderung außerhalb der Galerie (GRUNDANSICHT 4)
     bloecke, bilder = [], []
@@ -197,7 +151,7 @@ def faelle(ordner: Path) -> list[dict]:
                      "Wanderung), geöffnet per Knopf: höchstens 4 Blob-URLs.",
                      "inhalt": f'<div class="ausloeser-reihe">{knoepfe}</div>',
                      "widget_daten": {}, "bloecke": [KNOPF_CSS, "<album-grossansicht thema></album-grossansicht>",
-                                                     ERSATZ_JS] + bloecke})
+                                                     HILFS_JS] + bloecke})
 
     # Fremde Seite: Ereignis nur mit "bild", leeres Element ohne "thema"
     bloecke = [fa.eingebettet(f"voll-{k}", verarbeitet(o, f"foto-{k}.jpg")["voll"]) for k in (1, 2, 3)]
@@ -207,7 +161,7 @@ def faelle(ordner: Path) -> list[dict]:
                      "Speichern als foto.jpg, ohne Attribut „thema“ kein Hell/Dunkel-Knopf.",
                      "inhalt": f'<div class="ausloeser-reihe">{minimal}</div>',
                      "widget_daten": {}, "bloecke": [KNOPF_CSS, "<album-grossansicht></album-grossansicht>",
-                                                     ERSATZ_JS] + bloecke})
+                                                     HILFS_JS] + bloecke})
     return ergebnis
 
 
@@ -219,7 +173,7 @@ def testfotos(ordner: Path) -> None:
 
 
 def beispielalbum(ordner: Path, ausgabe: Path) -> None:
-    """Album mit den Fotos des Falls 'raster' und der heutigen Großansicht (zum Vergleich)."""
+    """Album mit den Fotos des Falls 'raster', gebaut mit fotoalbum.py (zum Vergleich mit den Fallseiten)."""
     zeilen = ['titel = "Beispielalbum Großansicht"', 'untertitel = "Synthetische Testdaten"', ""]
     for d, u, dat in FAELLE[0]["fotos"]:
         zeilen += ["[[bild]]", f"datei = {fa.toml_str(d)}"]
@@ -245,12 +199,11 @@ def main() -> None:
         beispielalbum(ordner, ausgabe / "beispielalbum.html")
     index = ts.schreiben(
         ausgabe, "Testseite: Großansicht",
-        "Großansicht als Web Component. Die Fallseiten schreiben die Grundansicht nach GRUNDANSICHT.md 5 selbst; "
-        "ein Ersatz für das Raster öffnet die Großansicht per Ereignis. Ohne JavaScript öffnet ein Klick die "
-        "einfache Großansicht per :target (vorläufiges CSS bis Vorhaben B).",
+        "Großansicht als Web Component. Die Fallseiten schreiben die Grundansicht nach GRUNDANSICHT.md 5; "
+        "<album-raster> öffnet die Großansicht per Ereignis. Ohne JavaScript öffnet ein Klick die "
+        "einfache Großansicht per :target.",
         alle, KOMPONENTEN,
-        extra_links='<p><a href="beispielalbum.html">Beispielalbum</a> (mit fotoalbum.py gebaut, heutige '
-                    'Großansicht zum Vergleich)</p>')
+        extra_links='<p><a href="beispielalbum.html">Beispielalbum</a> (mit fotoalbum.py gebaut)</p>')
     print(f"Testseite: {index}")
 
 

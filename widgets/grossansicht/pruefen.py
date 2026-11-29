@@ -68,13 +68,14 @@ class Elemente(html.parser.HTMLParser):
             self._tiefe = 1
             return
         if self._gross is not None:
-            if tag == "a":
-                self._gross["links"][a.get("class")] = a.get("href")
+            if tag == "a":   # nach der gross-…-Klasse; weitere Klassen wie rund oder nav zählen nicht
+                art = next((c for c in (a.get("class") or "").split() if c.startswith("gross-")), a.get("class"))
+                self._gross["links"][art] = a.get("href")
             if tag == "img":
                 self._gross["bild"] = a.get("id")
             if tag == "span":
                 self._span = True
-                self._gross["texte"].append("")
+                self._gross["texte"].append([a.get("class") or "", ""])
 
     def handle_endtag(self, tag):
         if self._gross is None or tag in ("img", "path", "circle", "br"):
@@ -87,7 +88,7 @@ class Elemente(html.parser.HTMLParser):
 
     def handle_data(self, data):
         if self._gross is not None and self._span:
-            self._gross["texte"][-1] += data
+            self._gross["texte"][-1][1] += data
 
 
 def grundansicht_pruefen(name: str, seite: str) -> None:
@@ -115,19 +116,16 @@ def grundansicht_pruefen(name: str, seite: str) -> None:
         if g["bild"] != f"voll-{k}":
             fehler.append(f"gross-{k}: Bild {g['bild']}")
         datum = fig.get("data-datum")
-        texte = g["texte"]
-        if datum:
-            if len(texte) != 2 or texte[1] != fa.datum_text(dt.date.fromisoformat(datum)):
-                fehler.append(f"gross-{k}: Datum {texte} statt {datum}")
-        elif len(texte) != 1:
-            fehler.append(f"gross-{k}: Datum ohne data-datum ({texte})")
+        daten = [t for c, t in g["texte"] if "gross-datum" in c.split()]
+        if daten != ([fa.datum_text(dt.date.fromisoformat(datum))] if datum else []):
+            fehler.append(f"gross-{k}: Datum {daten} statt {datum}")
     if list(p.gross) != [f"gross-{k}" for k in range(1, n + 1)]:
         fehler.append(f"Reihenfolge der gross-k: {list(p.gross)}")
     pruefe(f"{name}: Grundansicht mit {n} Fotos nach GRUNDANSICHT 5", n > 0 and not fehler, "; ".join(fehler[:5]))
 
 
 def bilder_einmal(name: str, seite: str) -> None:
-    # je <img> zählt jede Fassung einmal: src wiederholt heute die 480er aus srcset (wie im Album 1.9, Raster: B)
+    # je <img> zählt jede Fassung einmal (srcset nennt jede nur einmal; früher wiederholte src die 480er)
     roh = [x for tag in re.findall(r"<img [^>]*>", seite) for x in set(re.findall(r"base64,([A-Za-z0-9+/=]{200,})", tag))]
     roh += re.findall(r'<script type="application/octet-stream"[^>]*>([^<]+)</script>', seite)
     doppelt = len(roh) - len(set(roh))
@@ -153,6 +151,12 @@ def teil_python(ordner: Path) -> None:
            all(x in seite for x in ("window.AlbumEinbettung=", "window.AlbumZeichnen=", "window.AlbumFormat=",
                                     "window.AlbumKnoepfe=", 'customElements.define("album-grossansicht"')))
     pruefe("Beispielalbum gebaut", (ordner / "beispielalbum.html").is_file())
+    album = (ordner / "beispielalbum.html").read_text(encoding="utf-8")
+    grundansicht_pruefen("Beispielalbum", album)
+    bilder_einmal("Beispielalbum", album)
+    pruefe("Beispielalbum: Component eingebunden, alte Großansicht entfernt",
+           'customElements.define("album-grossansicht"' in album and "<album-grossansicht thema>" in album
+           and 'id="lb"' not in album and "lbZu" not in album)
 
 
 # ── Teil 2: Component im Browser ──

@@ -5,7 +5,7 @@ CSS und JavaScript sind eingebettet; neben der HTML-Datei gibt es keine weiteren
 
 Ausgelegt auf etwa 30–40 Bilder pro Album, für Desktop und Handy, mit hellem und dunklem Design.
 
-Stand: Version `1.10`.
+Stand: Version `1.11`.
 
 ## Voraussetzungen
 
@@ -117,6 +117,7 @@ lon = 8.56780                 # Pflicht
 - **Galerie:** Mit `[galerie]` bestimmt man, welche Fotos in welcher Reihenfolge im Raster stehen
   ([RASTER.md](RASTER.md))
 - **Großansicht** mit Blättern (Pfeile, Tastatur, Wischen), Zähler, Unterschrift, Datum und „Speichern"
+  ([GROSSANSICHT.md](GROSSANSICHT.md))
 - **Hell/Dunkel** nach Systemeinstellung, mit Umschalter; die Wahl wird im Browser gemerkt
 - **Stationen** als Zeitleiste mit Symbol pro Eintrag ([STATIONEN.md](STATIONEN.md)); brauchen JavaScript
 - **Einklappbar:** Stationen und Karte lassen sich getrennt ein- und ausklappen; am Desktop sind sie
