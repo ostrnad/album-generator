@@ -3,7 +3,8 @@
 **Stand: in Umsetzung.** Umgesetzt sind das Panorama (Version 1.6, `widgets/panorama/`), die
 Wanderung (Version 1.7, `widgets/wanderung/`, noch nicht an die `album.toml` angeschlossen) und die Stationen
 samt einklappbarem Abschnitt (Version 1.8, `widgets/stationen/`, `widgets/abschnitt/`,
-[STATIONEN.md](STATIONEN.md)); alle übrigen Teile stecken noch in `fotoalbum.py`. Die Entscheidungen stehen in Abschnitt 2, ihre Herleitung in Abschnitt 8. Was
+[STATIONEN.md](STATIONEN.md)); alle übrigen Teile stecken noch in `fotoalbum.py`. Die Karte ist als nächstes
+Widget beschrieben, mit Plan ([KARTE.md](KARTE.md)). Die Entscheidungen stehen in Abschnitt 2, ihre Herleitung in Abschnitt 8. Was
 erst bei der Umsetzung festgelegt wird, steht in 8.10. Zum Vorgehen siehe Abschnitt 10.
 
 Dieses Dokument beschreibt, wie die erzeugte Seite künftig aufgebaut ist und wie der Bau sie zusammensetzt.
