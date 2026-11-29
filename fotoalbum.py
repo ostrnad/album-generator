@@ -396,7 +396,8 @@ def kachel_laden(url: str, zwischenspeicher: bool = True) -> bytes:
     return daten
 
 
-def karte_rendern(punkte: list[tuple[float, float]], kcfg: dict) -> tuple[str, list[tuple[float, float]]]:
+def karte_rendern(punkte: list[tuple[float, float]], kcfg: dict,
+                  zwischenspeicher: bool = True) -> tuple[str, list[tuple[float, float]]]:
     """Baut ein Kartenbild um die Wegpunkte. Rückgabe: JPEG (Base64) und Pixelposition jedes Wegpunkts im Bild."""
     def proj(lat: float, lon: float, z: int) -> tuple[float, float]:  # Web-Mercator in Pixeln
         n = 256 * 2 ** z
@@ -427,7 +428,7 @@ def karte_rendern(punkte: list[tuple[float, float]], kcfg: dict) -> tuple[str, l
 
     def holen(t):
         url = kcfg["kacheln"].replace("{z}", str(z)).replace("{x}", str(t[0] % n)).replace("{y}", str(t[1]))
-        with Image.open(io.BytesIO(kachel_laden(url))) as k:
+        with Image.open(io.BytesIO(kachel_laden(url, zwischenspeicher))) as k:
             return t, k.convert("RGB")
 
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -440,6 +441,57 @@ def karte_rendern(punkte: list[tuple[float, float]], kcfg: dict) -> tuple[str, l
 
 def wp_titel(w: dict, i: int) -> str:
     return " – ".join(t for t in (w["text"], datum_text(w["datum"]) if w["datum"] else "") if t) or f"Wegpunkt {i}"
+
+
+def karte_daten(cfg: dict, zwischenspeicher: bool = True) -> tuple[dict, str] | None:
+    """Liest und prüft [karte] und [[wegpunkt]], lädt das Kartenbild und liefert den Ausschnitt für den
+    JSON-Block (KARTE.md 4.1) samt Kartenbild als Base64; None, wenn keine Karte gewünscht ist."""
+    kcfg = dict(KARTE_DEFAULTS)
+    for k, v in (cfg.get("karte") or {}).items():
+        if k not in KARTE_DEFAULTS:
+            fehler(f"Unbekannte Einstellung in [karte]: {k}")
+        if type(v) is not type(KARTE_DEFAULTS[k]):
+            fehler(f"[karte] {k}: unerwarteter Wert {v!r}")
+        kcfg[k] = v
+    roh = cfg.get("wegpunkt") or []
+    if not kcfg["anzeigen"] or not roh:
+        return None
+    if kcfg["art"] not in ("route", "punkte"):
+        fehler('[karte] art muss "route" oder "punkte" sein.')
+    if kcfg["zoom"] and not 2 <= kcfg["zoom"] <= 18:
+        fehler("[karte] zoom muss 0 (automatisch) oder 2 bis 18 sein.")
+    wps = []
+    for i, w in enumerate(roh, 1):
+        lat, lon = w.get("lat"), w.get("lon")
+        if isinstance(lat, bool) or isinstance(lon, bool) or not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)):
+            fehler(f"Wegpunkt {i}: 'lat' und 'lon' müssen Zahlen sein (z. B. lat = 54.69260).")
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            fehler(f"Wegpunkt {i}: Koordinaten außerhalb des gültigen Bereichs (lat {lat}, lon {lon}).")
+        wps.append({"lat": float(lat), "lon": float(lon), "text": str(w.get("text", "")).strip(),
+                    "datum": als_datum(w.get("datum"), f"Wegpunkt {i}")})
+    try:
+        b64, pos = karte_rendern([(w["lat"], w["lon"]) for w in wps], kcfg, zwischenspeicher)
+    except Exception as ex:
+        fehler(f"Die Karte konnte nicht geladen werden ({ex}).\n"
+               "        Internetverbindung prüfen oder die Karte mit 'anzeigen = false' unter [karte] abschalten.")
+    # Wegpunkte, die auf der Karte (fast) aufeinanderliegen, teilen sich eine Marke: „2 · 4"
+    marken: list[dict] = []
+    for i, (x, y) in enumerate(pos, 1):
+        for m in marken:
+            if math.hypot(m["_x"] - x, m["_y"] - y) < 40:
+                m["nr"].append(i)
+                break
+        else:
+            marken.append({"_x": x, "_y": y, "x": round(x, 1), "y": round(y, 1), "nr": [i]})
+    for m in marken:
+        del m["_x"], m["_y"]
+    wegpunkte = []
+    for w, (x, y) in zip(wps, pos):
+        e = {"text": w["text"], "datum": w["datum"].isoformat() if w["datum"] else ""}
+        wegpunkte.append({**{k: v for k, v in e.items() if v}, "x": round(x, 1), "y": round(y, 1)})
+    daten = {"version": 1, "bild": "karte-1", "breite": KARTE_W, "hoehe": KARTE_H, "quelle": kcfg["quelle"],
+             "route": kcfg["art"] == "route" and len(wps) > 1, "wegpunkte": wegpunkte, "marken": marken}
+    return daten, b64
 
 
 def karte_html(cfg: dict) -> str:
