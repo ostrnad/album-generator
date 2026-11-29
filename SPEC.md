@@ -253,6 +253,8 @@ Die Symbol-Tabelle (`widgets/gemeinsam/symbole.js`) hat seit Version 1.7 die Sym
 
 ### 9.6 Bilder zentral, Widgets verweisen (entschieden, nicht umgesetzt)
 
+Für die Umsetzung präzisiert in [GRUNDANSICHT.md](GRUNDANSICHT.md) (Bildnummern, `id`s, HTML der Grundansicht).
+
 Fotos werden einmal als `[[bild]]` definiert. Widgets verweisen über den Dateinamen darauf.
 
 - Am `[[bild]]` steht nur, was zum Foto selbst gehört: `datei`, `unterschrift`, `datum`, `panorama`,
