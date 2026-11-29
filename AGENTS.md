@@ -5,7 +5,8 @@ Dieses Repository enthält ein einzelnes Python-Tool, `fotoalbum.py`. Was es tut
 der Seite aufbauen, in [DESIGN.md](DESIGN.md). Die geplante Architektur aus Rumpfseite und Web Components steht in
 [ARCHITEKTUR.md](ARCHITEKTUR.md); die Widgets haben eigene Beschreibungen ([PANORAMA.md](PANORAMA.md),
 [WANDERUNG.md](WANDERUNG.md), [STATIONEN.md](STATIONEN.md), [KARTE.md](KARTE.md)); die gemeinsame Grundlage für Raster, Großansicht und `[galerie]` steht in
-[GRUNDANSICHT.md](GRUNDANSICHT.md). Lies SPEC.md, bevor du etwas änderst, und DESIGN.md, bevor du
+[GRUNDANSICHT.md](GRUNDANSICHT.md), Galerie und Raster samt Großansicht ohne JavaScript in
+[RASTER.md](RASTER.md) (beschrieben, nicht umgesetzt). Lies SPEC.md, bevor du etwas änderst, und DESIGN.md, bevor du
 etwas am Aussehen änderst.
 
 ## Wichtig zuerst
