@@ -4,7 +4,8 @@
 Wanderung (Version 1.7, `widgets/wanderung/`, noch nicht an die `album.toml` angeschlossen) und die Stationen
 samt einklappbarem Abschnitt (Version 1.8, `widgets/stationen/`, `widgets/abschnitt/`,
 [STATIONEN.md](STATIONEN.md)) und die Karte (Version 1.9, `widgets/karte/`, [KARTE.md](KARTE.md)); alle übrigen
-Teile (Raster, Großansicht) stecken noch in `fotoalbum.py`. Die Entscheidungen stehen in Abschnitt 2, ihre Herleitung in Abschnitt 8. Was
+Teile (Raster, Großansicht) stecken noch in `fotoalbum.py`; ihre gemeinsame Grundlage samt `[galerie]` ist in
+[GRUNDANSICHT.md](GRUNDANSICHT.md) beschrieben. Die Entscheidungen stehen in Abschnitt 2, ihre Herleitung in Abschnitt 8. Was
 erst bei der Umsetzung festgelegt wird, steht in 8.10. Zum Vorgehen siehe Abschnitt 10.
 
 Dieses Dokument beschreibt, wie die erzeugte Seite künftig aufgebaut ist und wie der Bau sie zusammensetzt.
