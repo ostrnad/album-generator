@@ -91,11 +91,12 @@ ohne `[galerie]` erscheinen beide wie bisher.
 
 ### 3.3 Warnung
 
-Ein `[[bild]]`, auf das nichts verweist, wird nicht verarbeitet und nicht eingebettet (SPEC 9.6). Der Bau
+Ein `[[bild]]`, auf das nichts verweist (weder `[galerie]` noch eine Wanderung), wird nicht verarbeitet und nicht
+eingebettet (SPEC 9.6). Der Bau
 meldet das in einer Zeile, wie die übrigen Hinweise auf der Standardausgabe, und läuft weiter:
 
 ```
-Hinweis: 2 Bilder stehen nicht in [galerie] und werden nicht eingebettet: IMG_0007.jpg, IMG_0012.jpg
+Hinweis: 2 Bilder stehen weder in [galerie] noch in einer Wanderung und werden nicht eingebettet: IMG_0007.jpg, IMG_0012.jpg
 ```
 
 Bis die Wanderung angeschlossen ist, verweist nur `[galerie]` auf Bilder; ohne `[galerie]` gibt es die Warnung
@@ -111,7 +112,7 @@ Stationen (AGENTS.md Regel 8). Die ersten beiden Bilder des Ordners dienen als B
 # Ohne [galerie] zeigt das Raster alle [[bild]] in der Reihenfolge oben. Mit [galerie] stehen nur die hier
 # genannten Bilder im Raster, in dieser Reihenfolge; ein Eintrag ist der Dateiname wie bei 'datei' oder
 # { bild = "…", unterschrift = "…" }, wenn die Unterschrift im Raster anders sein soll.
-# Bilder, die hier fehlen, werden nicht eingebettet.
+# Bilder, die hier fehlen, werden nicht eingebettet, außer eine Wanderung zeigt sie.
 # [galerie]
 # bilder = [
 #   "IMG_0001.HEIC",

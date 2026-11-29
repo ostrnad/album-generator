@@ -184,7 +184,7 @@ def teil_python(ordner: Path) -> None:
            and [f["cap"] for f in g] == ["Unterschrift am Bild 3", "Unterschrift aus der Galerie", None, "Unterschrift am Bild 2"]
            and g[2]["alt"] == "Foto 3", str(g))
     pruefe("galerie: Hinweis auf das nicht verwiesene Bild",
-           "Hinweis: 1 Bild steht nicht in [galerie] und wird nicht eingebettet: foto-4.jpg" in seiten["galerie:aus"]
+           "Hinweis: 1 Bild steht weder in [galerie] noch in einer Wanderung und wird nicht eingebettet: foto-4.jpg" in seiten["galerie:aus"]
            and "Verarbeite 4 Bilder" in seiten["galerie:aus"], seiten["galerie:aus"][:300])
     pruefe("beispiel: kein Hinweis ohne [galerie]", "Hinweis" not in seiten["beispiel:aus"])
     b = figuren(seiten["beispiel"])

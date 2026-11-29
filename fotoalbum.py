@@ -44,7 +44,7 @@ try:
 except ModuleNotFoundError:
     HEIF_OK = False
 
-VERSION = "1.11"
+VERSION = "1.12"
 CONFIG_NAME = "album.toml"
 JPEG_EXT = {".jpg", ".jpeg"}
 HEIC_EXT = {".heic", ".heif"}
@@ -201,6 +201,111 @@ def mb(n: int) -> str:
 
 # ───────────────────────────── Schritt 1: init ─────────────────────────────
 
+def wanderungen_vorschlagen(ordner: Path, fotos: list[tuple]) -> tuple[list[str], list[str]]:
+    """init: GPX-Dateien im Ordner zu Wanderungen zusammenfassen und Fotos zuordnen (WANDERUNG.md 3.3, 3.4).
+
+    fotos: (Pfad, Zeit, Datum, GPS, Panorama) je Bild. Rückgabe: Zeilen für die album.toml und Meldungen.
+    """
+    dateien = sorted((p for p in ordner.iterdir()
+                      if p.is_file() and not p.name.startswith(".") and p.suffix.lower() == ".gpx"),
+                     key=lambda p: p.name.lower())
+    gelesen = []
+    for p in dateien:
+        try:
+            g = gpx_lesen(p)
+        except SystemExit as e:  # eine kaputte Datei soll init nicht abbrechen
+            print(f"Hinweis: {p.name} wird übergangen. {str(e).removeprefix('Fehler: ')}")
+            continue
+        et = etappe_aufbereiten(g, False)
+        if et["laenge"] < ROUTE_MIN_ABSTAND_M:
+            print(f"Hinweis: {p.name} wird übergangen, die Datei hat keine Strecke.")
+            continue
+        zeit = next((q[3] for st in g["stuecke"] for q in st if q[3] is not None), None)
+        start, ziel = g["stuecke"][0][0], g["stuecke"][-1][-1]
+        # Tag in geschätzter Ortszeit: UTC plus eine Stunde je 15 Grad östlicher Länge des ersten Punkts
+        tag = None if zeit is None else dt.datetime.fromtimestamp(zeit + start[1] / 15 * 3600, dt.timezone.utc).date()
+        et["xy"] = [welt_xy(q[1], q[2]) for q in et["punkte"]]
+        gelesen.append({"pfad": p, "name": g["name"], "zeit": zeit, "tag": tag, "etappe": et,
+                        "start": start[:2], "ziel": ziel[:2],
+                        "rund": abstand_m(start[:2], ziel[:2]) <= ETAPPEN_ABSTAND_M})
+    if not gelesen:
+        return [], []
+    gelesen.sort(key=lambda x: (x["zeit"] is None, x["zeit"] or 0, x["pfad"].name.lower()))
+    touren: list[list[dict]] = []
+    for nr, x in enumerate(gelesen):
+        v = gelesen[nr - 1] if nr else None
+        if (v and v["tag"] and x["tag"] and x["tag"] == v["tag"] + dt.timedelta(days=1)
+                and abstand_m(v["ziel"], x["start"]) <= ETAPPEN_ABSTAND_M and not (v["rund"] and x["rund"])):
+            touren[-1].append(x)
+        else:
+            touren.append([x])
+
+    # Fotos mit GPS zum nächsten Routenpunkt aller Etappen, wenn er nah genug ist
+    flach = [(t, e) for t, tour in enumerate(touren) for e in range(len(tour))]
+    zuordnung: dict[int, list[tuple[int, float, Path, dt.date | None]]] = {}
+    for p, _, datum, gps, pano in fotos:
+        if not gps or pano:
+            continue
+        i, m, d = naechster_routenpunkt([touren[t][e]["etappe"] for t, e in flach], gps[0], gps[1])
+        if d <= FOTO_ABSTAND_M:
+            t, e = flach[i]
+            zuordnung.setdefault(t, []).append((e, m, p, datum))
+
+    z, meldungen = [], []
+    z.append("")
+    z.append("# ── Wanderungen (optional) ──")
+    z.append("# Aus den GPX-Dateien im Ordner vorgeschlagen: eine GPX-Datei je Etappe (Tag); Dateien an aufeinander-")
+    z.append("# folgenden Tagen, bei denen der Start am Ziel des Vortags liegt, sind zu einer Tour zusammengefasst.")
+    z.append(f"# Fotos mit GPS bis {FOTO_ABSTAND_M} m neben der Route stehen als [[wanderung.foto]] darunter. Blöcke nach")
+    z.append("# Belieben löschen, ändern oder ergänzen; eine Wanderung ganz entfernen = ihre Blöcke löschen.")
+    for t, tour in enumerate(touren):
+        etappen = [x["etappe"] for x in tour]
+        _, kacheln = wanderung_ansichten(etappen, WANDERUNG_DEFAULTS["zoom_stufen"], True)
+        schaetzung = f"etwa {len(kacheln)} Kacheln, etwa {mb(len(kacheln) * KACHEL_SCHAETZUNG_BYTES)}"
+        titel = tour[0]["name"] or tour[0]["pfad"].stem
+        meldungen.append(f"Wanderung {titel!r}: {len(tour)} Etappe(n), {len(zuordnung.get(t, []))} Foto(s), "
+                         f"Karte {schaetzung}")
+        z.append("")
+        z.append(f"[[wanderung]]                # Karte: {schaetzung} (Standard-Zoomstufen; genau nennt es der Bau)")
+        z.append(f"titel = {toml_str(titel)}")
+        z.append(f"# zoom_stufen = {WANDERUNG_DEFAULTS['zoom_stufen']}    # drei Stufen, relativ zur Stufe, bei der die Route ganz ins Bild passt")
+        z.append("# grundkarte = true          # false = nur die Route, ohne Kartenkacheln")
+        z.append(f"# kachel_qualitaet = {WANDERUNG_DEFAULTS['kachel_qualitaet']}      # JPEG-Qualität der Kacheln, 30–95")
+        z.append("# eigene_kennzahlen = false  # true = Strecke, Auf-/Abstieg usw. selbst berechnen statt aus den Bergfex-Angaben")
+        z.append(f"# kacheln = {toml_str(WANDERUNG_DEFAULTS['kacheln'])}")
+        z.append(f"# quelle = {toml_str(WANDERUNG_DEFAULTS['quelle'])}")
+        fotos_t = sorted(zuordnung.get(t, []), key=lambda f: (f[0], f[1]))
+        for e, x in enumerate(tour):
+            z.append("")
+            z.append("[[wanderung.etappe]]")
+            z.append(f"gpx = {toml_str(x['pfad'].name)}")
+            z.append(f'titel = "Tag {e + 1}"')
+            if x["tag"]:
+                z.append(f"datum = {x['tag'].isoformat()}")
+            else:
+                aus_foto = next((f for f in fotos_t if f[0] == e and f[3]), None)
+                if aus_foto:
+                    z.append(f"datum = {aus_foto[3].isoformat()}   # aus Foto {aus_foto[2].name}, nicht aus der GPX-Datei")
+            z.append('# von = ""                   # Ausgangspunkt (bei der ersten Etappe der Start)')
+            z.append('# bis = ""                   # Ziel des Tages (Übernachtung, bei der letzten Etappe das Ziel)')
+        z.append("")
+        z.append("# Halt an der Route, z. B. Rast oder Gipfel: Position mit km (entlang der Etappe) ODER lat/lon.")
+        z.append(f"# 'titel' oder 'text' muss gefüllt sein; 'symbol': {', '.join(sorted(symbole()))} (Standard: punkt).")
+        z.append("# [[wanderung.halt]]")
+        z.append("# etappe = 1")
+        z.append("# km = 2.5")
+        z.append('# titel = "Rast"')
+        z.append('# text = "Brotzeit mit Blick ins Tal"')
+        z.append('# symbol = "tasse"')
+        for e, m, p, _ in fotos_t:
+            z.append("")
+            z.append("[[wanderung.foto]]")
+            z.append(f"bild = {toml_str(p.name)}")
+            z.append(f"etappe = {e + 1}")
+            z.append(f"km = {round(m / 1000, 1):.1f}")
+    return z, meldungen
+
+
 def cmd_init(args) -> None:
     ordner = Path(args.ordner).expanduser()
     if not ordner.is_dir():
@@ -217,14 +322,14 @@ def cmd_init(args) -> None:
         print("Hinweis: HEIC-Bilder gefunden, aber pillow-heif fehlt (pip install pillow-heif).\n"
               "         Ohne das Paket fehlen die Aufnahmedaten und 'build' schlägt fehl.", file=sys.stderr)
 
-    infos = [(p, *exif_lesen(p)) for p in dateien]
+    infos = [(p, *exif_lesen(p), ist_panorama(p)) for p in dateien]
     # Reihenfolge: nach Aufnahmezeit, Bilder ohne Zeit ans Ende, jeweils nach Dateiname
     infos.sort(key=lambda t: (t[1] == "", t[1], t[0].name.lower()))
-    daten = sorted(d for _, _, d, _ in infos if d)
+    daten = sorted(d for _, _, d, _, _ in infos if d)
 
     # Wegpunkte aus den GPS-Daten: aufeinanderfolgende Fotos am selben Ort werden zusammengefasst
     gruppen: list[dict] = []
-    for p, _, d, gps in infos:
+    for p, _, d, gps, _ in infos:
         if not gps:
             continue
         if gruppen and entfernung_km(gruppen[-1]["start"], gps) <= WEGPUNKT_RADIUS_KM:
@@ -268,14 +373,14 @@ def cmd_init(args) -> None:
     z.append("")
     z.append("# Ein Block pro Bild. Die Reihenfolge hier ist die Reihenfolge im Album.")
     z.append("# Bild weglassen: Block löschen. 'unterschrift' und 'datum' sind optional.")
-    for p, _, d, _ in infos:
+    for p, _, d, _, pano in infos:
         z.append("")
         z.append("[[bild]]")
         z.append(f"datei = {toml_str(p.name)}")
         z.append('unterschrift = ""')
         if d:
             z.append(f"datum = {d.isoformat()}")
-        if ist_panorama(p):
+        if pano:
             z.append("panorama = true              # als schwenkbares, entzerrtes Panorama über die volle Breite zeigen")
             bw = pano_bildwinkel_exif(p)
             if bw:
@@ -288,7 +393,7 @@ def cmd_init(args) -> None:
     z.append("# Ohne [galerie] zeigt das Raster alle [[bild]] in der Reihenfolge oben. Mit [galerie] stehen nur die hier")
     z.append("# genannten Bilder im Raster, in dieser Reihenfolge; ein Eintrag ist der Dateiname wie bei 'datei' oder")
     z.append('# { bild = "…", unterschrift = "…" }, wenn die Unterschrift im Raster anders sein soll.')
-    z.append("# Bilder, die hier fehlen, werden nicht eingebettet. Zum Aktivieren die # entfernen.")
+    z.append("# Bilder, die hier fehlen, werden nicht eingebettet, außer eine Wanderung zeigt sie. Zum Aktivieren die # entfernen.")
     z.append("# [galerie]")
     z.append("# bilder = [")
     z.append(f"#   {toml_str(infos[0][0].name)},")
@@ -341,11 +446,21 @@ def cmd_init(args) -> None:
         z.append("# datum = 2026-07-12")
         z.append("# lat = 54.69260")
         z.append("# lon = 8.56730")
+    touren, meldungen = wanderungen_vorschlagen(ordner, infos)
+    if touren:
+        z += touren
+    else:
+        z.append("")
+        z.append("# ── Wanderungen (optional) ──")
+        z.append("# Liegen GPX-Dateien (.gpx) im Ordner, schlägt init hier je Tour einen [[wanderung]]-Block vor, mit")
+        z.append("# Etappen, Fotos und einer Schätzung der Kartenkacheln. Beschreibung der Schlüssel: README.md.")
     ziel.write_text("\n".join(z) + "\n", encoding="utf-8")
 
     print(f"{len(infos)} Bilder gefunden, Konfiguration geschrieben: {ziel}")
     if gruppen:
         print(f"{len(gruppen)} Wegpunkt(e) aus den GPS-Daten der Fotos vorbelegt.")
+    for m in meldungen:
+        print(m)
     if len(infos) > 60:
         print(f"Hinweis: Das Album ist auf etwa 30–40 Bilder ausgelegt. Mit {len(infos)} Bildern wird die HTML-Datei sehr groß.")
     print(f"Nächster Schritt: Datei bearbeiten, dann  python {Path(sys.argv[0]).name} build {ziel}")
@@ -518,11 +633,6 @@ def stationen_daten(cfg: dict) -> dict | None:
     return {"version": 1, "eintraege": eintraege} if eintraege else None
 
 
-# ───────────────────────────── Wanderung (Aufbereitung, WANDERUNG.md 4) ─────────────────────────────
-# Noch nicht an die album.toml angeschlossen: cmd_build und cmd_init rufen das nicht auf. Benutzt wird es bisher
-# nur von der Testseite (widgets/wanderung/testseite.py). wanderung_daten() erwartet einen [[wanderung]]-Block
-# so, wie tomllib ihn liefert, und erzeugt den Ausschnitt für den JSON-Block (Datenformat: WANDERUNG.md 15).
-
 GALERIE_SCHLUESSEL = {"bilder"}
 GALERIE_EINTRAG_SCHLUESSEL = {"bild", "unterschrift"}
 
@@ -584,6 +694,11 @@ def galerie_lesen(cfg: dict, eintraege: list[dict]) -> tuple[list[dict], list[di
     return galerie, [e for e in eintraege if id(e) not in verwiesen]
 
 
+# ───────────────────────────── Wanderung (Aufbereitung, WANDERUNG.md 4) ─────────────────────────────
+# wanderung_daten() erwartet einen [[wanderung]]-Block so, wie tomllib ihn liefert, und erzeugt den Ausschnitt für
+# den JSON-Block (Datenformat: WANDERUNG.md 15). Aufgerufen von cmd_build und der Testseite; cmd_init nutzt
+# gpx_lesen, etappe_aufbereiten und wanderung_ansichten zum Zusammenfassen und Schätzen (WANDERUNG.md 3.3, 3.4).
+
 WANDERUNG_DEFAULTS = {
     "titel": "",
     "zoom_stufen": [0, 2, 3],    # relativ zur Stufe, bei der die Route der Ansicht ganz ins Bild passt
@@ -607,6 +722,9 @@ WANDERUNG_WELT_Z = 18           # Koordinaten im JSON: Web-Mercator-Pixel bei di
 # Desktop 1120 px Inhalt − 2 × 28 px Rand − 300 px Detailspalte − 24 px Abstand; Handy 390 px − 2 × 16 − 2 × 12, 5:4.
 WANDERUNG_KARTE = {"desktop": (740, 555), "handy": (334, 267)}
 WANDERUNG_KARTE_RAND = 36       # so viel Platz bleibt bei Stufe 0 zwischen Route und Kartenrand (Marken)
+FOTO_ABSTAND_M = 200            # init: Foto mit GPS gehört zur Tour, wenn es höchstens so weit von der Route liegt
+ETAPPEN_ABSTAND_M = 250         # init: Start höchstens so weit vom Ziel des Vortags = nächste Etappe; Rundtour-Grenze
+KACHEL_SCHAETZUNG_BYTES = 20_000  # init: angenommene Größe einer eingebetteten Kachel für die Schätzung
 BERGFEX_FELDER = {"strecke": "Distance", "aufstieg": "Ascent", "abstieg": "Descent",
                   "hoechster": "MaxElevation", "dauer": "TotalElapsedTime"}
 
@@ -874,6 +992,42 @@ def route_kacheln(linien: list[list[tuple[float, float]]], z: int) -> set[tuple[
     return {(tx + dx, ty + dy) for tx, ty in beruehrt for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
 
 
+def wanderung_ansichten(etappen: list[dict], stufen: list[int], grundkarte: bool
+                        ) -> tuple[list[dict], set[tuple[int, int, int]]]:
+    """Ansichten mit ihren Zoomstufen je Gerät und die benötigten Kacheln (z, x, y) (WANDERUNG.md 7.1, 4.5).
+
+    etappen: je Etappe "xy" (Weltpixel der vereinfachten Route) und "luecken". Bei mehrtägigen Touren kommt
+    „Gesamt" zuerst. Mit grundkarte=False werden keine Kacheln gebraucht. Benutzt vom Bau und von init (Schätzung).
+    """
+    mehrtaegig = len(etappen) > 1
+    gruppen = ([list(range(len(etappen)))] if mehrtaegig else []) + [[i] for i in range(len(etappen))]
+    ansichten, benoetigt = [], set()
+    for gruppe in gruppen:
+        xy = [p for i in gruppe for p in etappen[i]["xy"]]
+        a = {"etappen": gruppe, "stufen": {}}
+        for geraet, groesse in WANDERUNG_KARTE.items():
+            z0 = wanderung_zoom(xy, groesse)
+            a["stufen"][geraet] = [min(z0 + s, WANDERUNG_MAX_ZOOM) for s in stufen]
+            if not grundkarte:
+                continue
+            linien = []
+            for i in gruppe:
+                grenzen = [0] + etappen[i]["luecken"] + [len(etappen[i]["xy"])]
+                linien += [etappen[i]["xy"][a0:b0] for a0, b0 in zip(grenzen, grenzen[1:])]
+            for j, z in enumerate(a["stufen"][geraet]):
+                ks = route_kacheln(linien, z)
+                if j == 0:  # Stufe 0: alles, was bei „Alles zeigen" im Bild ist
+                    f = 2.0 ** (z - WANDERUNG_WELT_Z)
+                    xs, ys = [p[0] * f for p in xy], [p[1] * f for p in xy]
+                    mx, my = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+                    for tx in range(int((mx - groesse[0] / 2) // 256), int((mx + groesse[0] / 2) // 256) + 1):
+                        for ty in range(int((my - groesse[1] / 2) // 256), int((my + groesse[1] / 2) // 256) + 1):
+                            ks.add((tx, ty))
+                benoetigt |= {(z, tx, ty) for tx, ty in ks if 0 <= ty < 2 ** z}
+        ansichten.append(a)
+    return ansichten, benoetigt
+
+
 def kacheln_jpeg(vorlage: str, kacheln: list[tuple[int, int, int]], qualitaet: int,
                  zwischenspeicher: bool = True) -> list[str]:
     """Lädt die Kacheln (z, x, y) und gibt sie als JPEG in Base64 zurück, in derselben Reihenfolge."""
@@ -902,8 +1056,9 @@ def wanderung_daten(w: dict, basis: Path, fotos: dict, kachel_nr: int = 1,
                     zwischenspeicher: bool = True) -> tuple[dict, list[tuple[str, str]]]:
     """Bereitet einen [[wanderung]]-Block für <album-wanderung> auf (WANDERUNG.md 3, 4, 15).
 
-    fotos: datei -> {"vorschau": id, "gross": id, "breite": px, "hoehe": px, "unterschrift": str, "panorama": bool}
-           für alle [[bild]]; die Bilder selbst bettet der Aufrufer ein.
+    fotos: datei -> {"vorschau": id, "gross": id, "breite": px, "hoehe": px, "unterschrift": str, "panorama": bool,
+           "datum": ISO-Text, "name": Dateiname} für alle [[bild]] (datum und name freiwillig, für die Großansicht);
+           die Bilder selbst bettet der Aufrufer ein.
     kachel_nr: erste Nummer für die ids der Kacheln (kachel-N), damit sie im Album eindeutig bleiben.
     Rückgabe: Daten für den JSON-Block und die Kacheln als Liste (id, Base64) für <script>-Blöcke.
     """
@@ -915,6 +1070,9 @@ def wanderung_daten(w: dict, basis: Path, fotos: dict, kachel_nr: int = 1,
                f"Erlaubt sind: {', '.join(sorted(set(WANDERUNG_DEFAULTS) | {'etappe', 'halt', 'foto'}))}")
     if not titel:
         fehler("Wanderung: 'titel' fehlt oder ist leer.")
+    for k in ("etappe", "halt", "foto"):
+        if k in w and (not isinstance(w[k], list) or not all(isinstance(x, dict) for x in w[k])):
+            fehler(f"{wo}: '{k}' muss als Block [[wanderung.{k}]] geschrieben werden.")
     ein = {k: w.get(k, v) for k, v in WANDERUNG_DEFAULTS.items()}
     stufen = ein["zoom_stufen"]
     if (not isinstance(stufen, list) or len(stufen) != 3 or any(type(s) is not int or s < 0 for s in stufen)
@@ -1069,6 +1227,9 @@ def wanderung_daten(w: dict, basis: Path, fotos: dict, kachel_nr: int = 1,
               "breite": b["breite"], "hoehe": b["hoehe"]}
         if unterschrift:
             ef["unterschrift"] = unterschrift
+        for k in ("datum", "name"):   # für die Großansicht, wo bekannt (GRUNDANSICHT.md 7.1)
+            if b.get(k):
+                ef[k] = b[k]
         eintraege.append(ef)
     # nach Etappe und km; bei gleicher Stelle der Start zuerst, Übernachtung und Ziel zuletzt
     rang = {"start": 0, "bett": 2, "flagge": 2}
@@ -1081,33 +1242,7 @@ def wanderung_daten(w: dict, basis: Path, fotos: dict, kachel_nr: int = 1,
         if all(v is not None for v in werte):
             gesamt[k] = max(werte) if k == "hoechster" else sum(werte)
 
-    # Ansichten mit ihren Zoomstufen je Gerät; bei mehrtägigen Touren zuerst „Gesamt"
-    gruppen = ([list(range(len(etappen)))] if mehrtaegig else []) + [[i] for i in range(len(etappen))]
-    ansichten, benoetigt = [], set()
-    for gruppe in gruppen:
-        xy = [p for i in gruppe for p in etappen[i]["xy"]]
-        a = {"etappen": gruppe, "stufen": {}}
-        for geraet, groesse in WANDERUNG_KARTE.items():
-            z0 = wanderung_zoom(xy, groesse)
-            a["stufen"][geraet] = [min(z0 + s, WANDERUNG_MAX_ZOOM) for s in stufen]
-            if not ein["grundkarte"]:
-                continue
-            linien = []
-            for i in gruppe:
-                grenzen = [0] + etappen[i]["luecken"] + [len(etappen[i]["xy"])]
-                linien += [etappen[i]["xy"][a0:b0] for a0, b0 in zip(grenzen, grenzen[1:])]
-            for j, z in enumerate(a["stufen"][geraet]):
-                ks = route_kacheln(linien, z)
-                if j == 0:  # Stufe 0: alles, was bei „Alles zeigen" im Bild ist
-                    f = 2.0 ** (z - WANDERUNG_WELT_Z)
-                    xs, ys = [p[0] * f for p in xy], [p[1] * f for p in xy]
-                    mx, my = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
-                    for tx in range(int((mx - groesse[0] / 2) // 256), int((mx + groesse[0] / 2) // 256) + 1):
-                        for ty in range(int((my - groesse[1] / 2) // 256), int((my + groesse[1] / 2) // 256) + 1):
-                            ks.add((tx, ty))
-                benoetigt |= {(z, tx, ty) for tx, ty in ks if 0 <= ty < 2 ** z}
-        ansichten.append(a)
-
+    ansichten, benoetigt = wanderung_ansichten(etappen, stufen, ein["grundkarte"])
     liste = sorted(benoetigt)
     bloecke = []
     if liste:
@@ -1196,13 +1331,54 @@ def cmd_build(args) -> None:
             fehler(f"Bild {i} ({name}): panorama_bildwinkel muss zwischen 10 und 150 Grad liegen.")
 
     galerie, uebrig = galerie_lesen(cfg, eintraege)
+    wanderungen = cfg.get("wanderung", [])
+    if not isinstance(wanderungen, list) or not all(isinstance(w, dict) for w in wanderungen):
+        fehler("'wanderung' muss als Block [[wanderung]] (mit doppelten Klammern) geschrieben werden.")
+    # Fotos, die nur eine Wanderung braucht: bekommen die Bildnummern nach der Galerie, in Dateireihenfolge
+    # (GRUNDANSICHT.md 4); jedes Foto wird nur einmal verarbeitet und eingebettet (WANDERUNG.md 12)
+    in_touren = {str(f.get("bild", "")).strip() for w in wanderungen
+                 for f in (w.get("foto") if isinstance(w.get("foto"), list) else []) if isinstance(f, dict)}
+    nach_name: dict[str, list[dict]] = {}
+    for e in eintraege:
+        nach_name.setdefault(e["datei"], []).append(e)
+    for name in sorted(in_touren & set(nach_name)):
+        if len(nach_name[name]) > 1:
+            fehler(f"'{name}' steht mehrfach als 'datei' in [[bild]], eine [[wanderung.foto]] verweist darauf. "
+                   "Bitte einen der Blöcke entfernen.")
+    nur_tour = [e for e in uebrig if e["datei"] in in_touren and not e["panorama"]]
+    uebrig = [e for e in uebrig if e not in nur_tour]
     if uebrig:
         print(f"Hinweis: {len(uebrig)} Bild{'' if len(uebrig) == 1 else 'er'} "
-              f"{'steht' if len(uebrig) == 1 else 'stehen'} nicht in [galerie] und "
+              f"{'steht' if len(uebrig) == 1 else 'stehen'} weder in [galerie] noch in einer Wanderung und "
               f"{'wird' if len(uebrig) == 1 else 'werden'} nicht eingebettet: " + ", ".join(e["datei"] for e in uebrig))
-    verarbeiten = [x["bild"] for x in galerie]   # jedes verwiesene Bild genau einmal (RASTER.md 4.1)
+    verarbeiten = [x["bild"] for x in galerie] + nur_tour   # jedes verwiesene Bild genau einmal (RASTER.md 4.1)
+    k = 0
+    for e in verarbeiten:
+        if not e["panorama"]:
+            k += 1
+            e["nr"] = k                                     # Bildnummer k (GRUNDANSICHT.md 4)
     stationen = stationen_daten(cfg)
     karte = karte_daten(cfg)
+    # Wanderungen vor dem Verarbeiten der Bilder aufbereiten, damit Fehler in der Konfiguration sofort auffallen;
+    # die Maße der Fotos werden danach eingetragen
+    tour_fotos = {}
+    for e in eintraege:
+        if e["datei"] in tour_fotos:
+            continue
+        f = {"unterschrift": e["unterschrift"], "panorama": e["panorama"], "breite": 0, "hoehe": 0,
+             "name": e["pfad"].stem + ".jpg"}
+        if "nr" in e:
+            f.update(vorschau=f"vorschau-{e['nr']}", gross=f"voll-{e['nr']}")
+            if e["datum"] and ein["bilddatum_anzeigen"]:
+                f["datum"] = e["datum"].isoformat()
+        elif not e["panorama"]:
+            continue                                        # nicht eingebettet, also auch nicht in einer Tour
+        tour_fotos[e["datei"]] = f
+    touren, kachel_bloecke = [], []
+    for w in wanderungen:
+        t, bloecke = wanderung_daten(w, basis, tour_fotos, len(kachel_bloecke) + 1)
+        touren.append(t)
+        kachel_bloecke += bloecke
 
     ausgabe = Path(args.ausgabe).expanduser() if args.ausgabe else basis / str(cfg.get("ausgabe") or "album.html")
 
@@ -1244,7 +1420,20 @@ def cmd_build(args) -> None:
         komponenten += [k for k in ("abschnitt", "karte") if k not in komponenten]
         fehlt_ohne_js.append("die Karte")
         karte_html = '<album-abschnitt titel="Karte"><album-karte data-daten="karte"></album-karte></album-abschnitt>'
-    i, k = -1, 0
+    wanderung_html = []                  # je Wanderung ein Abschnitt zwischen Karte und Raster (WANDERUNG.md 5)
+    if touren:
+        nach_nr = {e["nr"]: e for e in verarbeiten if "nr" in e}
+        for n, t in enumerate(touren, 1):
+            for x in t["eintraege"]:     # Maße der verarbeiteten Fotos nachtragen
+                if x["art"] == "foto":
+                    e = nach_nr[int(x["gross"].rsplit("-", 1)[1])]
+                    x["breite"], x["hoehe"] = e["w"], e["h"]
+            widget_daten[f"wanderung-{n}"] = t
+            wanderung_html.append(f'<album-abschnitt titel="{esc(t["titel"], quote=True)}">'
+                                  f'<album-wanderung data-daten="wanderung-{n}"></album-wanderung></album-abschnitt>')
+        komponenten += [k for k in ("abschnitt", "wanderung") if k not in komponenten]
+        fehlt_ohne_js.append("die Wanderung" if len(touren) == 1 else "die Wanderungen")
+    k = 0
     for nr, g in enumerate(galerie):
         e, unterschrift = g["bild"], g["unterschrift"]
         w, h = e["w"], e["h"]
@@ -1258,8 +1447,7 @@ def cmd_build(args) -> None:
             if "panorama" not in komponenten:
                 komponenten.append("panorama")
             continue
-        i += 1
-        bk = i + 1                                          # Bildnummer k (GRUNDANSICHT.md 4)
+        bk = e["nr"]                                        # Bildnummer k (GRUNDANSICHT.md 4)
         breite = 100 if w >= h else round(100 * w / h, 2)   # Bild sitzt mittig im quadratischen Passepartout
         dateiname = e["pfad"].stem + ".jpg"
         zeige_datum = bool(e["datum"] and ein["bilddatum_anzeigen"])
@@ -1276,6 +1464,11 @@ def cmd_build(args) -> None:
             f'</a>{cap}</figure>'
         )
         gross.append((bk, e, alt, unterschrift, datum_text(e["datum"]) if zeige_datum else ""))
+    for e in nur_tour:                  # Fotos nur in Wanderungen: 1280er Vorschau und großes Bild (GRUNDANSICHT.md 4)
+        daten.append(eingebettet(f"vorschau-{e['nr']}", e["gross"]))
+        daten.append(eingebettet(f"voll-{e['nr']}", e["voll"]))
+    for kennung, b64 in kachel_bloecke:
+        daten.append(eingebettet(kennung, b64))
 
     gross_html = [gross_figur(bk, len(gross), e, alt, u, d) for bk, e, alt, u, d in gross]
     if gross_html:                      # Großansicht mit JavaScript (GROSSANSICHT.md 9.2)
@@ -1300,6 +1493,7 @@ def cmd_build(args) -> None:
              .replace("%%HINWEIS%%", hinweis_ohne_js(fehlt_ohne_js))
              .replace("%%STATIONEN%%", stationen_html)
              .replace("%%KARTE%%", karte_html)
+             .replace("%%WANDERUNGEN%%", "\n".join(wanderung_html))
              .replace("%%ANZAHL%%", anzahl))
     vor, nach = seite.split("%%FOTOS%%")
     mitte, nach = nach.split("%%GROSS%%")
@@ -1313,7 +1507,10 @@ def cmd_build(args) -> None:
             f.write(g)
             f.write("\n")
         f.write(mitte2)
-        f.write("\n".join(daten))
+        for nr, d in enumerate(daten):   # Kacheln und Bilder stückweise schreiben
+            if nr:
+                f.write("\n")
+            f.write(d)
         f.write(ende)
 
     groesse = ausgabe.stat().st_size
@@ -1450,7 +1647,7 @@ album-panorama{display:block;position:relative;overflow:hidden;background:rgba(1
 album-panorama>img{display:block;width:100%;height:auto}
 figcaption{font-size:15px;color:var(--muted);text-align:center;text-wrap:balance;overflow-wrap:anywhere}
 footer{font-size:15px;color:var(--muted);text-align:center}
-album-abschnitt:not(:defined),album-stationen:not(:defined),album-karte:not(:defined){display:none}
+album-abschnitt:not(:defined),album-stationen:not(:defined),album-karte:not(:defined),album-wanderung:not(:defined){display:none}
 .ohne-js{margin:0;text-align:center}
 .ohne-js span{display:inline-block;max-width:720px;font-size:15px;color:var(--muted);border:1px solid var(--muted);border-radius:22px;padding:8px 18px;text-wrap:balance}
 @media (max-width:700px){
@@ -1518,6 +1715,7 @@ TEMPLATE = f"""<!DOCTYPE html>
 %%HINWEIS%%
 %%STATIONEN%%
 %%KARTE%%
+%%WANDERUNGEN%%
 <album-raster><main class="raster">
 %%FOTOS%%
 </main></album-raster>

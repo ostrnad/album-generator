@@ -8,12 +8,24 @@
 if(window.AlbumEinbettung)return;
 var urls={};
 
+/* Größte Quelle aus srcset. Bei einem <img> mit srcset gilt immer die größte: Ein <img loading="lazy"> außerhalb
+   des Bildschirms hat noch keine currentSrc, und die Wanderung zeigt die Vorschau des Rasters größer als dort. */
+function groessteQuelle(img){
+  var t=(img.getAttribute("srcset")||"").trim().split(/\s+/),beste=null,bw=-1;
+  for(var k=0;k<t.length;k++){
+    var u=t[k],d=t[k+1]||"",w=0;
+    if(/^\d+(\.\d+)?[wx],?$/.test(d)){w=parseFloat(d);k++}
+    u=u.replace(/,$/,"");if(u&&w>bw){bw=w;beste=u}
+  }
+  return beste;
+}
+
 /* Liefert eine URL, die man einem <img> oder einer Textur geben kann, oder null. */
 function bildUrl(id){
   if(urls[id])return urls[id];
   var el=document.getElementById(id);
   if(!el)return null;
-  if(el.tagName==="IMG")return el.currentSrc||el.src;
+  if(el.tagName==="IMG")return groessteQuelle(el)||el.currentSrc||el.src;
   if(el.tagName!=="SCRIPT")return null;
   var b64=el.textContent.replace(/\s+/g,""),bin=atob(b64),n=bin.length,bytes=new Uint8Array(n);
   for(var i=0;i<n;i++)bytes[i]=bin.charCodeAt(i);

@@ -5,7 +5,7 @@ CSS und JavaScript sind eingebettet; neben der HTML-Datei gibt es keine weiteren
 
 Ausgelegt auf etwa 30–40 Bilder pro Album, für Desktop und Handy, mit hellem und dunklem Design.
 
-Stand: Version `1.11`.
+Stand: Version `1.12`.
 
 ## Voraussetzungen
 
@@ -13,7 +13,8 @@ Stand: Version `1.11`.
 - `pip install pillow pillow-heif`
 - das ganze Repository: `fotoalbum.py` braucht das Verzeichnis `widgets/` daneben (dort liegen die Web
   Components, die der Bau in die HTML-Datei einbettet; siehe [ARCHITEKTUR.md](ARCHITEKTUR.md))
-- Internetzugang beim Bauen, falls das Album eine Karte enthält (einmalig, für die Kartenkacheln)
+- Internetzugang beim Bauen, falls das Album eine Karte oder eine Wanderung enthält (einmalig, für die
+  Kartenkacheln)
 
 ## Benutzung
 
@@ -28,6 +29,10 @@ python fotoalbum.py build <Bilderordner>/album.toml
 - ein `[[bild]]`-Block pro Bild, sortiert nach Aufnahmezeit
 - `[[wegpunkt]]`-Blöcke aus den GPS-Daten der Fotos, falls vorhanden
 - ein auskommentiertes Beispiel für `[[station]]`
+- `[[wanderung]]`-Blöcke aus den GPX-Dateien im Ordner, falls vorhanden: eine Datei je Etappe (Tag); Dateien an
+  aufeinanderfolgenden Tagen, deren Start am Ziel des Vortags liegt, werden eine mehrtägige Tour. Fotos mit GPS
+  bis 200 m neben der Route stehen als `[[wanderung.foto]]` darunter; dazu eine Schätzung, wie viele
+  Kartenkacheln die Tour braucht ([WANDERUNG.md](WANDERUNG.md) 3.3, 3.4)
 - `panorama = true` bei sehr breiten Bildern, dazu `panorama_bildwinkel` mit dem aus den EXIF-Daten
   berechneten Wert
 
@@ -96,6 +101,35 @@ text = "Ankunft in Wyk"       # optional
 datum = 2026-07-14            # optional
 lat = 54.69250                # Pflicht
 lon = 8.56780                 # Pflicht
+
+[[wanderung]]                 # optional: eigener Abschnitt mit Karte, Höhenprofil, Fotos und Halten
+titel = "Über den Grat zur Alpe"   # Pflicht
+zoom_stufen = [0, 2, 3]       # optional: drei Stufen, relativ zur Stufe, bei der die Route ganz ins Bild passt
+grundkarte = true             # optional: false = nur die Route, ohne Kartenkacheln
+kachel_qualitaet = 70         # optional: JPEG-Qualität der Kacheln, 30–95
+eigene_kennzahlen = false     # optional: true = Kennzahlen selbst berechnen statt aus den Bergfex-Angaben
+# kacheln = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+# quelle = "© OpenStreetMap-Mitwirkende"
+
+  [[wanderung.etappe]]        # eine pro Tag, mindestens eine
+  gpx = "tag1.gpx"            # Pflicht, relativ zur album.toml
+  titel = "Tag 1"             # optional
+  datum = 2026-08-04          # optional
+  von = "Parkplatz"           # optional: wird zum Start
+  bis = "Berghütte"           # optional: wird zur Übernachtung bzw. zum Ziel
+
+  [[wanderung.halt]]          # optional: Ort an der Route
+  etappe = 1
+  km = 2.7                    # Position entlang der Etappe – oder statt km: lat/lon
+  titel = "Rast"
+  text = "Brotzeit mit Blick ins Tal"
+  symbol = "tasse"
+
+  [[wanderung.foto]]          # Foto der Tour, schreibt init
+  bild = "IMG_0001.HEIC"      # Dateiname wie in [[bild]]
+  etappe = 1
+  km = 3.4
+  unterschrift = "Fast oben"  # optional, ersetzt die Unterschrift des Bildes
 ```
 
 - Ohne `[galerie]` ist die Reihenfolge der `[[bild]]`-Blöcke die Reihenfolge im Album; ein gelöschter Block
@@ -110,6 +144,10 @@ lon = 8.56780                 # Pflicht
 - Stationen und Wegpunkte sind getrennte Dinge: Stationen erzählen den Ablauf als Text (ohne Koordinaten),
   Wegpunkte markieren ausgewählte Orte auf der Karte. Bei einer Station muss `name` oder `text` gefüllt sein.
 - Die Karte erscheint, sobald es mindestens einen `[[wegpunkt]]` gibt und `anzeigen = true` ist.
+- Jede `[[wanderung]]` wird ein eigener Abschnitt zwischen Karte und Raster. Ihre Fotos sind `[[bild]]`-Einträge;
+  Tour und Raster sind unabhängig: Ein Foto nur in der Tour zeigen = in `[galerie]` weglassen. Halte haben
+  entweder `km` oder `lat`/`lon` (höchstens 200 m von der Route). Bei mehrtägigen Touren braucht jedes Foto
+  `etappe`. Alle Schlüssel und Fehlerfälle: [WANDERUNG.md](WANDERUNG.md) 3.
 
 ## Was die erzeugte Seite kann
 
@@ -120,15 +158,18 @@ lon = 8.56780                 # Pflicht
   ([GROSSANSICHT.md](GROSSANSICHT.md))
 - **Hell/Dunkel** nach Systemeinstellung, mit Umschalter; die Wahl wird im Browser gemerkt
 - **Stationen** als Zeitleiste mit Symbol pro Eintrag ([STATIONEN.md](STATIONEN.md)); brauchen JavaScript
-- **Einklappbar:** Stationen und Karte lassen sich getrennt ein- und ausklappen; am Desktop sind sie
+- **Einklappbar:** Stationen, Karte und Wanderungen lassen sich getrennt ein- und ausklappen; am Desktop sind sie
   standardmäßig offen, am Handy zu
 - **Karte** als eingebettetes Bild mit nummerierten Wegpunkten, wahlweise als Route verbunden
   ([KARTE.md](KARTE.md)); braucht JavaScript
+- **Wanderungen** aus GPX-Dateien: Karte mit Route zum Zoomen und Verschieben, Kennzahlen (aus den
+  Bergfex-Angaben, sonst selbst berechnet), Höhenprofil mit Regler, Fotos und Halte; mehrtägige Touren mit
+  Tag-Schalter ([WANDERUNG.md](WANDERUNG.md)); einklappbar wie die Karte; braucht JavaScript
 - **Panorama** ([PANORAMA.md](PANORAMA.md)): hochkant aufgenommene, seitwärts geschwenkte Panoramen werden per WebGL entzerrt; Ziehen
   schwenkt, Plus/Minus, Doppelklick oder zwei Finger zoomen
 - **Ohne JavaScript** bleiben Raster, Unterschriften, eine einfache Großansicht (öffnen, blättern, schließen)
-  und Hell/Dunkel nach System erhalten; Stationen und
-  Karte fehlen dann, ein Hinweis unter dem Kopf sagt das
+  und Hell/Dunkel nach System erhalten; Stationen,
+  Karte und Wanderungen fehlen dann, ein Hinweis unter dem Kopf sagt das
 
 ## Testseiten der Widgets
 
@@ -147,7 +188,13 @@ Einstellungen des Repositorys auf den Branch `gh-pages` (Ordner `/`) stehen.
 - **Gemerktes Design:** gilt für alle Alben derselben Herkunft (Domain). Bei lokal geöffneten Dateien hängt
   es vom Browser ab; im Zweifel folgt die Seite der Systemeinstellung.
 - **Route:** Die Wegpunkte werden per Luftlinie verbunden, nicht entlang von Straßen.
-- **Karte:** Die Kacheln werden unter `~/.cache/fotoalbum/kacheln` zwischengespeichert.
+- **Karte und Wanderungen:** Die Kacheln werden unter `~/.cache/fotoalbum/kacheln` zwischengespeichert.
+- **Wanderungen und Dateigröße:** Alle Kacheln einer Tour stecken in der Datei; `init` schätzt ihre Zahl, der Bau
+  nennt sie genau. Weniger Kacheln: kleinere `zoom_stufen`, `grundkarte = false` oder eine niedrigere
+  `kachel_qualitaet`. OpenStreetMap erlaubt kein massenhaftes Herunterladen; bei vielen oder langen Touren besser
+  einen eigenen Kachelserver in `kacheln` eintragen.
+- **Wanderungen und Metadaten:** Im Album steht nur die Position eines Fotos auf der Route (Etappe und km), keine
+  GPS-Koordinate. Die Route selbst ist mit Koordinaten in der Datei, wie die Wegpunkte.
 
 ## Bekannte Lücken
 
