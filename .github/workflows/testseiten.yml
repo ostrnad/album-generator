@@ -52,3 +52,7 @@ jobs:
       - name: Stationen prüfen
         if: github.event_name == 'push'
         run: python widgets/stationen/pruefen.py --ohne-browser
+
+      - name: Karte prüfen
+        if: github.event_name == 'push'
+        run: python widgets/karte/pruefen.py --ohne-browser
