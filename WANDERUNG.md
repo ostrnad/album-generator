@@ -644,6 +644,8 @@ Zusätzlich zu den Prüfungen in AGENTS.md:
     einer Etappe ohne Höhen. Das sind Fälle, die früher Fehler hatten (Review von PR #5).
   - Endet mit Exit-Code 1, wenn eine Prüfung fehlschlägt. Nach jeder Änderung an Aufbereitung oder Widget
     laufen lassen.
+  - Der Workflow „Testseiten" führt bei jedem Push `pruefen.py --ohne-browser` aus, nach dem Veröffentlichen
+    der Testseiten. Den Browser-Teil gibt es dort nicht (kein Playwright auf dem Runner).
 - Testseite: `python widgets/wanderung/testseite.py <ordner>` oder auf GitHub Pages unter
   `<branch>/wanderung/`. Testfälle:
 

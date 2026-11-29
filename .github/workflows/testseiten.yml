@@ -42,3 +42,9 @@ jobs:
           QUELLE: ${{ runner.temp }}/seiten
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash .github/pages/veroeffentlichen.sh
+
+      # Nach dem Veröffentlichen, damit die Testseiten auch bei einer fehlgeschlagenen Prüfung zu sehen sind.
+      # Ohne Browser: Der Runner hat kein Playwright (WANDERUNG.md 16).
+      - name: Wanderung prüfen
+        if: github.event_name == 'push'
+        run: python widgets/wanderung/pruefen.py --ohne-browser
